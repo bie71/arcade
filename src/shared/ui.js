@@ -1,5 +1,3 @@
-import './ui.css';
-
 // Overlay DOM: HUD skor, start screen, dan game over.
 export function createUI({ title, tagline }) {
   const layer = document.createElement('div');
