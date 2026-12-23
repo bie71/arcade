@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#05060f" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2305060f'/%3E%3Cpath d='M32 9 49 51 32 42 15 51Z' fill='none' stroke='%2335f2ff' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <meta
+      name="description"
+      content="Arcade — kumpulan mini game web Three.js. Pilih game, kejar skor, pecahkan rekor."
+    />
+    <title>Arcade — Mini Game Three.js</title>
+    <style>
+      :root {
+        --bg: #05060f;
+        --text: #e8f6ff;
+        --muted: #8ea2c4;
+        --line: rgba(132, 150, 184, 0.16);
+        --cyan: #35f2ff;
+        --pink: #ff3d9a;
+        --violet: #8b5cf6;
+        --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+        --sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+      }
+
+      body {
+        position: relative;
+        min-height: 100vh;
+        overflow-x: hidden;
+        background:
+          radial-gradient(900px 520px at 12% -10%, rgba(53, 242, 255, 0.16), transparent 62%),
+          radial-gradient(820px 520px at 92% -4%, rgba(255, 61, 154, 0.14), transparent 62%),
+          var(--bg);
+        color: var(--text);
+        font-family: var(--sans);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* Grid halus di belakang konten */
+      body::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        pointer-events: none;
+        background-image:
+          linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+        background-size: 48px 48px;
+        mask-image: radial-gradient(circle at 50% 18%, #000 0%, transparent 76%);
+        -webkit-mask-image: radial-gradient(circle at 50% 18%, #000 0%, transparent 76%);
+      }
+
+      .wrap {
+        position: relative;
+        z-index: 1;
+        width: min(1080px, 100% - 40px);
+        margin: 0 auto;
+        padding: clamp(44px, 8vw, 92px) 0 44px;
+      }
+
+      /* ---------- Hero ---------- */
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        margin: 0 0 20px;
+        font-family: var(--mono);
+        font-size: 12px;
+        letter-spacing: 0.3em;
+        text-transform: uppercase;
+        color: var(--cyan);
+      }
+
+      .eyebrow::before {
+        content: '';
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--cyan);
+        box-shadow: 0 0 12px var(--cyan);
+        animation: blink 2.2s ease-in-out infinite;
+      }
+
+      .hero h1 {
+        margin: 0 0 20px;
+        font-size: clamp(60px, 15vw, 132px);
+        line-height: 0.9;
+        font-weight: 800;
+        letter-spacing: 0.04em;
+        color: #f4fbff;
+        text-shadow:
+          0 0 16px rgba(53, 242, 255, 0.7),
+          0 0 64px rgba(53, 242, 255, 0.35),
+          6px 6px 0 rgba(255, 61, 154, 0.28);
+      }
+
+      .lead {
+        max-width: 52ch;
+        margin: 0 0 clamp(36px, 6vw, 56px);
+        font-size: clamp(16px, 2vw, 19px);
+        line-height: 1.6;
+        color: #a9b9d6;
+      }
+
+      /* ---------- Section head ---------- */
+      .section-head {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 18px;
+        font-family: var(--mono);
+        font-size: 12px;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+      }
+
+      .section-head h2 {
+        margin: 0;
+        font: inherit;
+        color: var(--text);
+      }
+
+      .section-head .rule {
+        flex: 1;
+        height: 1px;
+        background: linear-gradient(90deg, var(--line), transparent);
+      }
+
+      .section-head .count {
+        color: #6f82a6;
+      }
+
+      /* ---------- Grid & cards ---------- */
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+        gap: 18px;
+      }
+
+      .card {
+        --accent: var(--cyan);
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        min-height: 268px;
+        padding: 24px;
+        overflow: hidden;
+        border-radius: 18px;
+        border: 1px solid rgba(132, 150, 184, 0.18);
+        background: linear-gradient(165deg, rgba(17, 21, 44, 0.86), rgba(8, 10, 24, 0.92));
+        color: inherit;
+        text-decoration: none;
+        transition:
+          transform 0.2s ease,
+          border-color 0.2s ease,
+          box-shadow 0.2s ease;
+      }
+
+      .card::before {
+        content: '';
+        position: absolute;
+        inset: 0 0 auto 0;
+        height: 1px;
+        background: linear-gradient(90deg, transparent, var(--accent), transparent);
+        opacity: 0.55;
+      }
+
+      .card::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0;
+        background: radial-gradient(
+          320px 190px at 18% 0%,
+          color-mix(in srgb, var(--accent) 22%, transparent),
+          transparent 70%
+        );
+        transition: opacity 0.2s ease;
+      }
+
+      .card:hover,
+      .card:focus-visible {
+        transform: translateY(-4px);
+        border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+        box-shadow:
+          0 18px 50px rgba(0, 0, 0, 0.45),
+          0 0 36px color-mix(in srgb, var(--accent) 20%, transparent);
+        outline: none;
+      }
+
+      .card:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 3px;
+      }
+
+      .card:hover::after,
+      .card:focus-visible::after {
+        opacity: 1;
+      }
+
+      .card > * {
+        position: relative;
+        z-index: 1;
+      }
+
+      .card-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      .card-index {
+        color: var(--accent);
+      }
+
+      .card-title {
+        margin: 0;
+        font-size: 26px;
+        line-height: 1.1;
+        letter-spacing: -0.01em;
+        color: #fff;
+      }
+
+      .card-desc {
+        flex: 1;
+        margin: 0;
+        font-size: 14.5px;
+        line-height: 1.6;
+        color: #93a4c4;
+      }
+
+      .card-desc code {
+        font-family: var(--mono);
+        font-size: 12.5px;
+        color: #b8c6e4;
+      }
+
+      .card-meta {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px 12px;
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 0.06em;
+        color: #6f82a6;
+      }
+
+      .card-best {
+        color: var(--accent);
+      }
+
+      .card-foot {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        padding-top: 14px;
+        border-top: 1px solid rgba(132, 150, 184, 0.14);
+        font-family: var(--mono);
+        font-size: 12px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: var(--accent);
+      }
+
+      .card-arrow {
+        font-size: 18px;
+        letter-spacing: 0;
+        transition: transform 0.2s ease;
+      }
+
+      .card:hover .card-arrow {
+        transform: translateX(4px);
+      }
+
+      .card-soon {
+        --accent: var(--violet);
+        border-style: dashed;
+        opacity: 0.6;
+      }
+
+      .card-soon:hover {
+        transform: none;
+        border-color: rgba(132, 150, 184, 0.18);
+        box-shadow: none;
+      }
+
+      .card-soon:hover::after {
+        opacity: 0;
+      }
+
+      /* ---------- Footer ---------- */
+      .foot {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 8px 20px;
+        margin-top: clamp(40px, 7vw, 64px);
+        padding-top: 20px;
+        border-top: 1px solid var(--line);
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        color: #62759a;
+      }
+
+      @keyframes blink {
+        50% {
+          opacity: 0.25;
+        }
+      }
+
+      @media (max-width: 560px) {
+        .wrap {
+          width: min(1080px, 100% - 32px);
+        }
+
+        .card {
+          min-height: 0;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .eyebrow::before {
+          animation: none;
+        }
+
+        .card,
+        .card::after,
+        .card-arrow {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="hero">
+        <p class="eyebrow">Web Arcade · Three.js</p>
+        <h1>ARCADE</h1>
+        <p class="lead">
+          Mini game cepat di browser. Pilih game, kejar skor, dan pecahkan rekor — semuanya
+          jalan langsung di tab ini.
+        </p>
+      </header>
+
+      <main>
+        <div class="section-head">
+          <h2>Pilih game</h2>
+          <span class="rule" aria-hidden="true"></span>
+          <span class="count" id="count"></span>
+        </div>
+        <div class="grid" id="games"></div>
+      </main>
+
+      <footer class="foot">
+        <span>Rekor tersimpan lokal di browser</span>
+        <span>Vite + Vanilla JS + Three.js</span>
+      </footer>
+    </div>
+
+    <script type="module" src="/src/hub.js"></script>
+  </body>
+</html>

@@ -1,0 +1,63 @@
+import { getHighScore } from './shared/storage.js';
+
+// Daftar game di hub.
+// Nambah game baru: buat folder di src/games/<id>/, daftarkan halamannya di
+// vite.config.js, lalu tambahkan satu entri di array ini.
+const games = [
+  {
+    id: 'asteroid',
+    title: 'Asteroid Dodge',
+    tag: 'Arcade · Reflex',
+    description:
+      'Kendalikan kapal neon dan hindari hujan asteroid. Semakin lama bertahan, semakin cepat semuanya.',
+    controls: 'Mouse / ← → / A D',
+    accent: '#35f2ff',
+    href: '/src/games/asteroid/index.html',
+  },
+];
+
+const placeholderCount = 2;
+
+function gameCard(game, index) {
+  const best = getHighScore(game.id);
+  return `
+    <a class="card" href="${game.href}" style="--accent: ${game.accent}">
+      <div class="card-top">
+        <span class="card-index">${String(index + 1).padStart(2, '0')}</span>
+        <span class="card-tag">${game.tag}</span>
+      </div>
+      <h2 class="card-title">${game.title}</h2>
+      <p class="card-desc">${game.description}</p>
+      <div class="card-meta">
+        <span>${game.controls}</span>
+        <span class="card-best">${best > 0 ? `Rekor ${best}` : 'Belum ada rekor'}</span>
+      </div>
+      <div class="card-foot">
+        <span>Main sekarang</span>
+        <span class="card-arrow" aria-hidden="true">→</span>
+      </div>
+    </a>
+  `;
+}
+
+function placeholderCard(index) {
+  return `
+    <div class="card card-soon" aria-disabled="true">
+      <div class="card-top">
+        <span class="card-index">${String(index + 1).padStart(2, '0')}</span>
+        <span class="card-tag">Segera</span>
+      </div>
+      <h2 class="card-title">Slot berikutnya</h2>
+      <p class="card-desc">Game baru tinggal ditambahkan di <code>src/games/</code>, lalu didaftarkan di hub.</p>
+      <div class="card-foot">
+        <span>Dalam pengembangan</span>
+      </div>
+    </div>
+  `;
+}
+
+document.getElementById('count').textContent = `${games.length} tersedia`;
+document.getElementById('games').innerHTML = [
+  ...games.map(gameCard),
+  ...Array.from({ length: placeholderCount }, (_, i) => placeholderCard(games.length + i)),
+].join('');
