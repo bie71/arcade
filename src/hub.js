@@ -5,14 +5,14 @@ import { getHighScore } from './shared/storage.js';
 // vite.config.js, lalu tambahkan satu entri di array ini.
 const games = [
   {
-    id: 'asteroid',
-    title: 'Asteroid Dodge',
-    tag: 'Arcade · Reflex',
+    id: 'neonrush',
+    title: 'Neon Rush',
+    tag: 'Balap · Arcade 3D',
     description:
-      'Kendalikan kapal neon dan hindari hujan asteroid. Semakin lama bertahan, semakin cepat semuanya.',
-    controls: 'Mouse / ← → / A D',
-    accent: '#35f2ff',
-    href: '/src/games/asteroid/index.html',
+      'Setir mobil neon di jalanan synthwave, salip lalu lintas untuk membangun kombo, kumpulkan orb energi, dan tembak boost.',
+    controls: '← → / A D · Spasi',
+    accent: '#ff4fd8',
+    href: '/src/games/neonrush/index.html',
   },
   {
     id: 'galaxy',

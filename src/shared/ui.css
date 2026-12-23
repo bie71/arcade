@@ -83,6 +83,7 @@
 }
 
 .ui-card {
+  box-sizing: border-box;
   width: min(440px, 100%);
   padding: clamp(24px, 5vw, 40px) clamp(22px, 5vw, 38px);
   text-align: center;

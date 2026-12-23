@@ -313,6 +313,23 @@ body {
   color: #fff;
 }
 
+.gx-back:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+/* Tombol kembali ke Hub di layar intro (sebelum top bar muncul). */
+.gx-intro__back {
+  position: absolute;
+  top: clamp(20px, 3vw, 34px);
+  left: clamp(26px, 6vw, 96px);
+  z-index: 2;
+  height: 38px;
+  padding: 0 15px;
+  font-size: 10.5px;
+  background: rgba(10, 14, 30, 0.68);
+}
+
 .gx-brand__text {
   display: flex;
   flex-direction: column;
@@ -1485,6 +1502,15 @@ body {
     padding: 0 11px;
   }
 
+  .gx-back__long {
+    display: none;
+  }
+
+  .gx-intro__back {
+    top: 18px;
+    left: 22px;
+  }
+
   .gx-actions {
     grid-area: actions;
     gap: 6px;
@@ -1624,6 +1650,10 @@ body {
   .gx-intro {
     padding-left: 18px;
     padding-right: 18px;
+  }
+
+  .gx-intro__back {
+    left: 18px;
   }
 
   .gx-intro__lead {

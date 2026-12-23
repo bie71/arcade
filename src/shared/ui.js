@@ -94,17 +94,25 @@ export function createUI({ title, tagline }) {
       hud.hidden = true;
       openPanel();
     },
-    showGameOver({ score = 0, best = 0, isNewBest = false } = {}) {
+    showGameOver({
+      score = 0,
+      best = 0,
+      isNewBest = false,
+      title: overTitle = 'Tabrak!',
+      tagline,
+      extra = [],
+    } = {}) {
       card.classList.add('ui-card--over');
       kickerEl.textContent = 'Game Over';
-      titleEl.textContent = 'Tabrak!';
-      taglineEl.textContent = isNewBest
-        ? 'Rekor baru! Coba pertahankan.'
-        : 'Coba lagi, kamu pasti bisa lebih jauh.';
+      titleEl.textContent = overTitle;
+      taglineEl.textContent =
+        tagline ??
+        (isNewBest ? 'Rekor baru! Coba pertahankan.' : 'Coba lagi, kamu pasti bisa lebih jauh.');
       renderStats([
         { label: `Skor ${score}` },
         { label: `Terbaik ${best}`, tone: 'best' },
         ...(isNewBest ? [{ label: 'Rekor Baru', tone: 'new' }] : []),
+        ...extra,
       ]);
       actionBtn.textContent = 'Main Lagi';
       hud.hidden = false;
