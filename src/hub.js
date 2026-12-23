@@ -5,14 +5,14 @@ import { getHighScore } from './shared/storage.js';
 // vite.config.js, lalu tambahkan satu entri di array ini.
 const games = [
   {
-    id: 'neonrush',
-    title: 'Neon Rush',
-    tag: 'Balap · Arcade 3D',
+    id: 'berlayar',
+    title: 'Berlayar',
+    tag: 'Simulasi · 3D',
     description:
-      'Setir mobil neon di jalanan synthwave, salip lalu lintas untuk membangun kombo, kumpulkan orb energi, dan tembak boost.',
-    controls: '← → / A D · Spasi',
-    accent: '#ff4fd8',
-    href: '/src/games/neonrush/index.html',
+      'Kendalikan kapal layar di laut lepas: atur kemudi, buka layar, dan manfaatkan angin untuk melaju cepat di antara pulau.',
+    controls: 'A D · W S · Q E · C F',
+    accent: '#e6b45f',
+    href: '/src/games/berlayar/index.html',
   },
   {
     id: 'galaxy',

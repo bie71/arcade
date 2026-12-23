@@ -8,7 +8,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         hub: page('./index.html'),
-        neonrush: page('./src/games/neonrush/index.html'),
+        berlayar: page('./src/games/berlayar/index.html'),
         galaxy: page('./src/games/galaxy/index.html'),
       },
     },

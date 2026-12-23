@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b2233" />
+    <meta
+      name="description"
+      content="Berlayar — kendalikan kapal layar 3D di laut lepas. Atur haluan, buka layar, dan manfaatkan angin untuk berlayar cepat."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b2233'/%3E%3Cpath d='M31 10v34H14Z' fill='%23f1e6cf'/%3E%3Cpath d='M35 16l13 28H35Z' fill='%23e3d2b0'/%3E%3Cpath d='M10 47h44l-6 9H16Z' fill='%23d7a64b'/%3E%3C/svg%3E"
+    />
+    <title>Berlayar — Arcade</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./berlayar.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="sea" aria-label="Pemandangan laut 3D dengan kapal layar"></canvas>
+
+    <div id="loader" class="bl-loader" role="status" aria-live="polite">
+      <div class="bl-loader__compass" aria-hidden="true"><span></span></div>
+      <p class="bl-loader__label">Menyiapkan kapal &amp; ombak…</p>
+    </div>
+
+    <div id="app" class="bl-ui">
+      <header class="bl-top">
+        <div class="bl-brand">
+          <a class="bl-back" href="../../../index.html" aria-label="Kembali ke Hub">
+            <span aria-hidden="true">←</span>
+            <span><span class="bl-back__long">Kembali ke </span>Hub</span>
+          </a>
+          <div class="bl-brand__text">
+            <span class="bl-brand__kicker">Simulasi Pelayaran 3D</span>
+            <strong class="bl-brand__title">Berlayar</strong>
+          </div>
+        </div>
+
+        <nav class="bl-actions" aria-label="Kontrol kapal">
+          <button id="btn-camera" class="bl-btn" type="button" title="Ganti sudut kamera (C)">
+            <span class="bl-btn__key" aria-hidden="true">C</span>
+            <span id="camera-label">Helm</span>
+          </button>
+          <button id="btn-auto" class="bl-btn is-on" type="button" aria-pressed="true" title="Trim layar otomatis (T)">
+            <span class="bl-btn__key" aria-hidden="true">T</span>
+            <span id="auto-label">Trim otomatis</span>
+          </button>
+          <button id="btn-anchor" class="bl-btn" type="button" aria-pressed="false" title="Jangkar (F)">
+            <span class="bl-btn__key" aria-hidden="true">F</span>
+            <span id="anchor-label">Jangkar</span>
+          </button>
+          <button id="btn-pause" class="bl-btn" type="button" aria-pressed="false" title="Jeda (P)">
+            <span id="pause-label">Jeda</span>
+          </button>
+        </nav>
+      </header>
+
+      <!-- Kompas angin relatif terhadap haluan kapal -->
+      <aside class="bl-wind" aria-label="Arah angin relatif terhadap kapal">
+        <div class="bl-wind__dial">
+          <canvas id="compass" width="168" height="168" aria-hidden="true"></canvas>
+          <span class="bl-wind__bow" aria-hidden="true"></span>
+        </div>
+        <div class="bl-wind__legend">
+          <span><i class="bl-dot bl-dot--wind"></i>Angin nyata</span>
+          <span><i class="bl-dot bl-dot--app"></i>Angin semu</span>
+        </div>
+      </aside>
+
+      <!-- Instrumen utama -->
+      <section class="bl-hud" aria-label="Instrumen kapal">
+        <div class="bl-speed">
+          <span class="bl-label">Kecepatan</span>
+          <div class="bl-speed__value"><b id="speed">0.0</b><span>kn</span></div>
+          <div class="bl-speed__row">
+            <span>Laju air <b id="speed-ms">0,0</b> m/s</span>
+            <span id="heel">Helling 0°</span>
+          </div>
+        </div>
+
+        <div class="bl-grid">
+          <div class="bl-cell">
+            <span class="bl-label">Haluan</span>
+            <div class="bl-cell__value"><b id="heading">000°</b><span id="cardinal">U</span></div>
+          </div>
+          <div class="bl-cell">
+            <span class="bl-label">Titik layar</span>
+            <div class="bl-cell__value"><b id="point">Jib</b></div>
+            <span class="bl-sub" id="point-angle">35° dari angin</span>
+          </div>
+          <div class="bl-cell">
+            <span class="bl-label">Angin</span>
+            <div class="bl-cell__value"><b id="wind-speed">11</b><span>m/s</span></div>
+            <span class="bl-sub" id="wind-rel">dari kanan belakang</span>
+          </div>
+          <div class="bl-cell">
+            <span class="bl-label">Jarak tempuh</span>
+            <div class="bl-cell__value"><b id="distance">0,00</b><span>km</span></div>
+            <span class="bl-sub" id="trim-mode">Trim otomatis</span>
+          </div>
+        </div>
+
+        <div class="bl-bars">
+          <div class="bl-bar-row">
+            <span class="bl-label">Layar</span>
+            <div class="bl-bar" role="progressbar" aria-label="Bukaan layar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="70">
+              <span id="bar-sail" style="width: 70%"></span>
+            </div>
+            <span class="bl-bar-val" id="sail-val">70%</span>
+          </div>
+          <div class="bl-bar-row">
+            <span class="bl-label">Boom</span>
+            <div class="bl-bar bl-bar--boom" aria-hidden="true">
+              <span class="bl-bar__mid"></span>
+              <span id="bar-boom"></span>
+            </div>
+            <span class="bl-bar-val" id="boom-val">0°</span>
+          </div>
+          <div class="bl-bar-row">
+            <span class="bl-label">Kemudi</span>
+            <div class="bl-bar bl-bar--rudder" aria-hidden="true">
+              <span class="bl-bar__mid"></span>
+              <span id="bar-rudder"></span>
+            </div>
+            <span class="bl-bar-val" id="rudder-val">Tengah</span>
+          </div>
+        </div>
+
+        <div id="luff" class="bl-warning" role="status" hidden>
+          Layar kecut — putar haluan menjauhi arah angin atau buka layar.
+        </div>
+        <div id="anchored" class="bl-anchored" hidden>Jangkar diturunkan · kapal tertahan</div>
+      </section>
+
+      <!-- Kontrol sentuh -->
+      <div class="bl-touch" aria-label="Kontrol sentuh">
+        <div class="bl-touch__group bl-touch__group--helm">
+          <button type="button" data-key="left" aria-label="Kemudi kiri">◀</button>
+          <button type="button" data-key="right" aria-label="Kemudi kanan">▶</button>
+        </div>
+        <div class="bl-touch__group bl-touch__group--sail">
+          <button type="button" data-key="trimLeft" aria-label="Boom ke kiri">⟲</button>
+          <button type="button" data-key="sailDown" aria-label="Turunkan layar">−</button>
+          <button type="button" data-key="sailUp" aria-label="Naikkan layar">+</button>
+          <button type="button" data-key="trimRight" aria-label="Boom ke kanan">⟳</button>
+        </div>
+      </div>
+
+      <div id="toast" class="bl-toast" role="status" aria-live="polite"></div>
+
+      <footer class="bl-hints" aria-hidden="true">
+        <span class="bl-hints__item"><b>A / D</b> kemudi</span>
+        <span class="bl-hints__item"><b>W / S</b> layar</span>
+        <span class="bl-hints__item"><b>Q / E</b> trim boom</span>
+        <span class="bl-hints__item bl-hints__item--keys"><b>C</b> kamera · <b>F</b> jangkar · <b>P</b> jeda · <b>R</b> ulang</span>
+      </footer>
+
+      <!-- Layar pembuka -->
+      <section id="intro" class="bl-intro" aria-labelledby="intro-title">
+        <a class="bl-back bl-intro__back" href="../../../index.html">
+          <span aria-hidden="true">←</span>
+          <span>Kembali ke Hub</span>
+        </a>
+        <div class="bl-intro__inner">
+          <p class="bl-intro__eyebrow"><span aria-hidden="true"></span>Laut Lepas · Hari Cerah</p>
+          <h1 class="bl-intro__title" id="intro-title">Kendalikan<br /><em>Kapal Layar</em></h1>
+          <p class="bl-intro__lead">
+            Angin bertiup dari tenggara. Atur kemudi, buka layar, dan jaga sudut angin agar kapal
+            melaju mantap di antara pulau-pulau kecil.
+          </p>
+          <div class="bl-intro__stats">
+            <div><b>2</b><span>Layar gaff</span></div>
+            <div><b>~21</b><span>Knot angin</span></div>
+            <div><b>8</b><span>Arah angin</span></div>
+          </div>
+          <div class="bl-intro__keys">
+            <div><kbd>A</kbd><kbd>D</kbd><span>Kemudi kiri / kanan</span></div>
+            <div><kbd>W</kbd><kbd>S</kbd><span>Naikkan / turunkan layar</span></div>
+            <div><kbd>Q</kbd><kbd>E</kbd><span>Putar boom (trim manual)</span></div>
+            <div><kbd>C</kbd><kbd>F</kbd><span>Ganti kamera / jangkar</span></div>
+          </div>
+          <div class="bl-intro__cta">
+            <button id="btn-start" class="bl-btn-start" type="button">
+              <span>Mulai Berlayar</span>
+              <span class="bl-btn-start__icon" aria-hidden="true">→</span>
+            </button>
+            <p class="bl-intro__note">Langsung di browser · tanpa unduhan</p>
+          </div>
+        </div>
+        <p class="bl-intro__disclaimer">
+          Model pelayaran disederhanakan: kecepatan mengikuti angin semu, titik layar, dan trim boom.
+        </p>
+      </section>
+
+      <div id="paused-badge" class="bl-paused" hidden>Permainan dijeda — tekan <b>P</b> untuk lanjut</div>
+    </div>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
