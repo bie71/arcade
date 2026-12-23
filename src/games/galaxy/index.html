@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#03040c" />
+    <meta
+      name="description"
+      content="Jelajah Tata Surya 3D — terbang melintasi delapan planet dan 14 satelit alami, lengkap dengan detail dan fakta tiap benda langit."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2303040c'/%3E%3Ccircle cx='32' cy='32' r='11' fill='%23ffb15c'/%3E%3Cellipse cx='32' cy='32' rx='25' ry='9' fill='none' stroke='%236fe3ff' stroke-width='3' transform='rotate(-24 32 32)'/%3E%3C/svg%3E"
+    />
+    <title>Jelajah Tata Surya 3D — Arcade</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./galaxy.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="space" aria-label="Pemandangan 3D tata surya"></canvas>
+
+    <div id="loader" class="gx-loader" role="status" aria-live="polite">
+      <div class="gx-loader__orb" aria-hidden="true"><span></span></div>
+      <p class="gx-loader__label">Menyusun tata surya…</p>
+    </div>
+
+    <div id="app" class="gx-ui">
+      <div id="labels" class="gx-labels"></div>
+
+      <header class="gx-top">
+        <div class="gx-brand">
+          <a class="gx-back" href="../../../index.html" aria-label="Kembali ke halaman Arcade">
+            <span aria-hidden="true">←</span> Arcade
+          </a>
+          <div class="gx-brand__text">
+            <span class="gx-brand__kicker">Eksplorasi 3D · Tata Surya</span>
+            <strong class="gx-brand__title">Jelajah Tata Surya</strong>
+          </div>
+        </div>
+
+        <div
+          class="gx-progress"
+          role="progressbar"
+          aria-label="Benda langit yang sudah dikunjungi"
+          aria-valuemin="0"
+          aria-valuemax="23"
+          aria-valuenow="0"
+          id="progress"
+        >
+          <div class="gx-progress__row">
+            <span class="gx-progress__label">Temuan</span>
+            <span class="gx-progress__count"><b id="found-count">0</b> / <span id="found-total">23</span></span>
+          </div>
+          <div class="gx-progress__bar"><span id="found-bar"></span></div>
+        </div>
+
+        <nav class="gx-actions" aria-label="Kontrol eksplorasi">
+          <button id="btn-panorama" class="gx-btn" type="button" title="Kembali ke panorama (Esc)">
+            Panorama
+          </button>
+          <button
+            id="btn-tour"
+            class="gx-btn gx-btn--tour"
+            type="button"
+            aria-pressed="false"
+            title="Tur otomatis keliling tata surya (T)"
+          >
+            <span class="gx-btn__dot" aria-hidden="true"></span>
+            <span>Tur</span>
+          </button>
+          <button
+            id="btn-index"
+            class="gx-btn"
+            type="button"
+            aria-expanded="false"
+            aria-controls="index-panel"
+            title="Indeks benda langit (I)"
+          >
+            Indeks
+          </button>
+        </nav>
+      </header>
+
+      <aside id="index-panel" class="gx-index" aria-label="Indeks benda langit">
+        <div class="gx-index__head">
+          <div>
+            <span class="gx-index__kicker">Indeks</span>
+            <h2>Benda Langit</h2>
+          </div>
+          <button id="index-close" class="gx-icon-btn" type="button" aria-label="Tutup indeks">×</button>
+        </div>
+        <div id="index-list" class="gx-index__list"></div>
+        <p class="gx-index__foot">Pilih benda untuk terbang menghampirinya.</p>
+      </aside>
+
+      <button id="scrim" class="gx-scrim" type="button" aria-label="Tutup indeks" tabindex="-1"></button>
+
+      <aside id="info-panel" class="gx-info" aria-label="Detail benda langit"></aside>
+
+      <div id="tour-pill" class="gx-tour-pill" hidden>
+        <span class="gx-tour-pill__dot" aria-hidden="true"></span>
+        <span class="gx-tour-pill__text">Tur otomatis berjalan</span>
+        <button id="tour-stop" type="button">Berhenti</button>
+      </div>
+
+      <div id="toast" class="gx-toast" role="status" aria-live="polite"></div>
+
+      <footer class="gx-hints" aria-hidden="true">
+        <span class="gx-hints__item"><b>Seret</b> untuk memutar</span>
+        <span class="gx-hints__item"><b>Gulir</b> untuk zoom</span>
+        <span class="gx-hints__item"><b>Klik</b> benda untuk memindai</span>
+        <span class="gx-hints__item gx-hints__item--keys"><b>← →</b> pindah · <b>Esc</b> panorama</span>
+      </footer>
+
+      <section id="intro" class="gx-intro" aria-labelledby="intro-title">
+        <div class="gx-intro__inner">
+          <p class="gx-intro__eyebrow"><span aria-hidden="true"></span>Misi Eksplorasi Antariksa</p>
+          <h1 class="gx-intro__title" id="intro-title">Jelajah<br /><em>Tata Surya</em></h1>
+          <p class="gx-intro__lead">
+            Terbang melintasi sabuk asteroid, hampiri delapan planet, dan temukan 14 satelit
+            alaminya. Setiap benda langit punya cerita dan datanya sendiri.
+          </p>
+          <div class="gx-intro__stats">
+            <div><b>8</b><span>Planet</span></div>
+            <div><b>14</b><span>Satelit</span></div>
+            <div><b>23</b><span>Benda langit</span></div>
+          </div>
+          <div class="gx-intro__cta">
+            <button id="btn-start" class="gx-btn-start" type="button">
+              <span>Mulai Menjelajah</span>
+              <span class="gx-btn-start__icon" aria-hidden="true">→</span>
+            </button>
+            <p class="gx-intro__note">Langsung di browser · progres tersimpan otomatis</p>
+          </div>
+        </div>
+        <p class="gx-intro__disclaimer">
+          Tata surya berskala artistik — ukuran dan jarak dikompresi agar nyaman dijelajahi.
+        </p>
+      </section>
+    </div>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

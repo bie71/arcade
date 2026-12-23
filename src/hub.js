@@ -14,12 +14,40 @@ const games = [
     accent: '#35f2ff',
     href: '/src/games/asteroid/index.html',
   },
+  {
+    id: 'galaxy',
+    title: 'Jelajah Tata Surya',
+    tag: 'Eksplorasi · 3D',
+    description:
+      'Terbang melintasi tata surya, hampiri delapan planet dan 14 satelitnya, lalu buka data dan fakta tiap benda langit.',
+    controls: 'Seret · Gulir · Klik',
+    accent: '#ffb15c',
+    href: '/src/games/galaxy/index.html',
+  },
 ];
 
-const placeholderCount = 2;
+const placeholderCount = 1;
+
+// Progres eksplorasi tata surya disimpan oleh game galaxy di localStorage.
+function getGalaxyProgress() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('arcade:galaxy:discovered') || '[]');
+    return Array.isArray(raw) ? Math.min(raw.length, 23) : 0;
+  } catch {
+    return 0;
+  }
+}
 
 function gameCard(game, index) {
   const best = getHighScore(game.id);
+  const bestLabel =
+    game.id === 'galaxy'
+      ? getGalaxyProgress() > 0
+        ? `${getGalaxyProgress()} dijelajahi`
+        : 'Belum dijelajahi'
+      : best > 0
+        ? `Rekor ${best}`
+        : 'Belum ada rekor';
   return `
     <a class="card" href="${game.href}" style="--accent: ${game.accent}">
       <div class="card-top">
@@ -30,7 +58,7 @@ function gameCard(game, index) {
       <p class="card-desc">${game.description}</p>
       <div class="card-meta">
         <span>${game.controls}</span>
-        <span class="card-best">${best > 0 ? `Rekor ${best}` : 'Belum ada rekor'}</span>
+        <span class="card-best">${bestLabel}</span>
       </div>
       <div class="card-foot">
         <span>Main sekarang</span>

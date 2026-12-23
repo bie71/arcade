@@ -9,6 +9,7 @@ export default defineConfig({
       input: {
         hub: page('./index.html'),
         asteroid: page('./src/games/asteroid/index.html'),
+        galaxy: page('./src/games/galaxy/index.html'),
       },
     },
   },
