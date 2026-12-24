@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#05060f" />
+    <meta name="theme-color" content="#04050f" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2305060f'/%3E%3Cpath d='M32 9 49 51 32 42 15 51Z' fill='none' stroke='%2335f2ff' stroke-width='4' stroke-linejoin='round'/%3E%3C/svg%3E"
@@ -13,21 +13,34 @@
       content="Arcade — kumpulan mini game web Three.js. Pilih game, kejar skor, pecahkan rekor."
     />
     <title>Arcade — Mini Game Three.js</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
     <style>
       :root {
-        --bg: #05060f;
-        --text: #e8f6ff;
-        --muted: #8ea2c4;
-        --line: rgba(132, 150, 184, 0.16);
+        --bg: #04050f;
+        --text: #eef7ff;
+        --muted: #9db0d0;
+        --dim: #6f83a8;
+        --line: rgba(142, 166, 208, 0.16);
         --cyan: #35f2ff;
         --pink: #ff3d9a;
-        --violet: #8b5cf6;
-        --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+        --violet: #9a7bff;
+        --amber: #ffc46b;
+        --mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
         --sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+        --display: 'Space Grotesk', 'Inter', 'Segoe UI', system-ui, sans-serif;
       }
 
       * {
         box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
       }
 
       html,
@@ -40,54 +53,330 @@
         min-height: 100vh;
         overflow-x: hidden;
         background:
-          radial-gradient(900px 520px at 12% -10%, rgba(53, 242, 255, 0.16), transparent 62%),
-          radial-gradient(820px 520px at 92% -4%, rgba(255, 61, 154, 0.14), transparent 62%),
+          radial-gradient(900px 620px at 76% 42%, rgba(53, 242, 255, 0.12), transparent 62%),
+          radial-gradient(760px 540px at 88% 74%, rgba(255, 61, 154, 0.1), transparent 64%),
+          radial-gradient(820px 520px at 8% 0%, rgba(154, 123, 255, 0.12), transparent 64%),
           var(--bg);
         color: var(--text);
         font-family: var(--sans);
         -webkit-font-smoothing: antialiased;
       }
 
-      /* Grid halus di belakang konten */
-      body::before {
-        content: '';
+      /* ---------- Latar 3D ---------- */
+      .scene-shell {
         position: fixed;
         inset: 0;
         z-index: 0;
+        overflow: hidden;
         pointer-events: none;
-        background-image:
-          linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-          linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-        background-size: 48px 48px;
-        mask-image: radial-gradient(circle at 50% 18%, #000 0%, transparent 76%);
-        -webkit-mask-image: radial-gradient(circle at 50% 18%, #000 0%, transparent 76%);
+        opacity: 0;
+        background: #04050f;
+        transition: opacity 0.9s ease;
+      }
+
+      .scene-shell.is-ready {
+        opacity: 1;
+      }
+
+      .scene-shell canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+      }
+
+      .scene-shade {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        background:
+          linear-gradient(
+            100deg,
+            rgba(4, 5, 15, 0.97) 0%,
+            rgba(4, 5, 15, 0.92) 20%,
+            rgba(4, 5, 15, 0.72) 37%,
+            rgba(4, 5, 15, 0.22) 54%,
+            rgba(4, 5, 15, 0) 72%
+          ),
+          linear-gradient(
+            180deg,
+            rgba(4, 5, 15, 0.62) 0%,
+            rgba(4, 5, 15, 0) 16%,
+            rgba(4, 5, 15, 0) 66%,
+            rgba(4, 5, 15, 0.78) 100%
+          );
+      }
+
+      .no-webgl .scene-shell {
+        display: none;
       }
 
       .wrap {
         position: relative;
-        z-index: 1;
-        width: min(1080px, 100% - 40px);
+        z-index: 2;
+        width: min(1180px, 100% - 48px);
         margin: 0 auto;
-        padding: clamp(44px, 8vw, 92px) 0 44px;
+        padding-bottom: 44px;
+      }
+
+      /* ---------- Top bar ---------- */
+      .topbar {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 30;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        height: 70px;
+        padding-inline: max(24px, calc((100% - 1180px) / 2));
+        background: linear-gradient(180deg, rgba(4, 5, 15, 0.82), rgba(4, 5, 15, 0.56));
+        border-bottom: 1px solid rgba(142, 166, 208, 0.12);
+        -webkit-backdrop-filter: blur(16px) saturate(130%);
+        backdrop-filter: blur(16px) saturate(130%);
+      }
+
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 11px;
+        color: var(--text);
+        text-decoration: none;
+        font-family: var(--display);
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      .brand-mark {
+        display: grid;
+        place-items: center;
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        border: 1px solid rgba(53, 242, 255, 0.3);
+        background: linear-gradient(145deg, rgba(53, 242, 255, 0.16), rgba(154, 123, 255, 0.12));
+        box-shadow:
+          0 0 20px rgba(53, 242, 255, 0.16),
+          inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      }
+
+      .brand-mark svg {
+        display: block;
+        width: 19px;
+        height: 19px;
+      }
+
+      .brand-sep {
+        color: rgba(157, 176, 208, 0.42);
+        font-weight: 500;
+      }
+
+      .brand small {
+        font-family: var(--mono);
+        font-size: 10px;
+        font-weight: 500;
+        letter-spacing: 0.24em;
+        color: var(--dim);
+      }
+
+      .topnav {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .nav-link {
+        padding: 10px 12px;
+        border-radius: 10px;
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 11px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        text-decoration: none;
+        transition:
+          color 0.2s ease,
+          background 0.2s ease;
+      }
+
+      .nav-link:hover,
+      .nav-link:focus-visible {
+        color: #fff;
+        background: rgba(255, 255, 255, 0.06);
+        outline: none;
+      }
+
+      /* ---------- Tombol Ke Idebox ---------- */
+      .idebox-btn {
+        position: relative;
+        isolation: isolate;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 44px;
+        padding: 0 15px 0 10px;
+        overflow: hidden;
+        border-radius: 999px;
+        color: #f5fbff;
+        font-family: var(--display);
+        font-size: 13.5px;
+        font-weight: 600;
+        letter-spacing: 0.01em;
+        text-decoration: none;
+        white-space: nowrap;
+        background: linear-gradient(180deg, rgba(20, 30, 56, 0.82), rgba(8, 12, 28, 0.9));
+        box-shadow:
+          0 10px 28px rgba(0, 0, 0, 0.42),
+          inset 0 1px 0 rgba(255, 255, 255, 0.12);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        transition:
+          transform 0.22s cubic-bezier(0.2, 0.7, 0.2, 1),
+          box-shadow 0.25s ease,
+          color 0.2s ease;
+      }
+
+      .idebox-btn::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        padding: 1px;
+        border-radius: inherit;
+        background: linear-gradient(
+          120deg,
+          rgba(53, 242, 255, 0.9),
+          rgba(154, 123, 255, 0.72),
+          rgba(255, 61, 154, 0.85)
+        );
+        -webkit-mask:
+          linear-gradient(#000 0 0) content-box,
+          linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor;
+        mask-composite: exclude;
+        pointer-events: none;
+      }
+
+      .idebox-btn::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        background: linear-gradient(115deg, transparent 22%, rgba(255, 255, 255, 0.2) 45%, transparent 62%);
+        transform: translateX(-135%);
+        transition: transform 0.65s ease;
+        pointer-events: none;
+      }
+
+      .idebox-btn:hover,
+      .idebox-btn:focus-visible {
+        transform: translateY(-2px);
+        color: #fff;
+        outline: none;
+        box-shadow:
+          0 14px 36px rgba(0, 0, 0, 0.5),
+          0 0 28px rgba(53, 242, 255, 0.24),
+          0 0 44px rgba(255, 61, 154, 0.14);
+      }
+
+      .idebox-btn:focus-visible {
+        outline: 2px solid var(--cyan);
+        outline-offset: 3px;
+      }
+
+      .idebox-btn:hover::after,
+      .idebox-btn:focus-visible::after {
+        transform: translateX(135%);
+      }
+
+      .idebox-btn:active {
+        transform: translateY(0) scale(0.985);
+      }
+
+      .idebox-btn__icon {
+        display: grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: linear-gradient(135deg, rgba(53, 242, 255, 0.24), rgba(154, 123, 255, 0.26));
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+      }
+
+      .idebox-btn__icon svg {
+        display: block;
+        width: 15px;
+        height: 15px;
+      }
+
+      .idebox-btn__arrow {
+        width: 13px;
+        height: 13px;
+        opacity: 0.8;
+        transition: transform 0.22s ease;
+      }
+
+      .idebox-btn:hover .idebox-btn__arrow,
+      .idebox-btn:focus-visible .idebox-btn__arrow {
+        transform: translate(2px, -2px);
+      }
+
+      .idebox-btn--lg {
+        min-height: 50px;
+        padding: 0 20px 0 12px;
+        font-size: 15px;
+        gap: 11px;
+      }
+
+      .idebox-btn--lg .idebox-btn__icon {
+        width: 30px;
+        height: 30px;
+      }
+
+      .idebox-btn--lg .idebox-btn__icon svg {
+        width: 17px;
+        height: 17px;
       }
 
       /* ---------- Hero ---------- */
+      .hero {
+        display: grid;
+        grid-template-columns: minmax(0, 520px) minmax(0, 1fr);
+        align-items: center;
+        min-height: clamp(684px, calc(88svh + 84px), 914px);
+        padding: 102px 0 34px;
+      }
+
+      .hero-copy {
+        max-width: 520px;
+      }
+
       .eyebrow {
         display: inline-flex;
         align-items: center;
         gap: 10px;
         margin: 0 0 20px;
+        padding: 8px 13px;
+        border-radius: 999px;
+        border: 1px solid rgba(53, 242, 255, 0.22);
+        background: rgba(7, 12, 26, 0.55);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
         font-family: var(--mono);
-        font-size: 12px;
-        letter-spacing: 0.3em;
+        font-size: 10.5px;
+        letter-spacing: 0.22em;
         text-transform: uppercase;
-        color: var(--cyan);
+        color: #a9ecff;
       }
 
       .eyebrow::before {
         content: '';
-        width: 8px;
-        height: 8px;
+        width: 7px;
+        height: 7px;
         border-radius: 50%;
         background: var(--cyan);
         box-shadow: 0 0 12px var(--cyan);
@@ -95,34 +384,161 @@
       }
 
       .hero h1 {
-        margin: 0 0 20px;
-        font-size: clamp(60px, 15vw, 132px);
-        line-height: 0.9;
-        font-weight: 800;
-        letter-spacing: 0.04em;
+        margin: 0 0 18px;
+        font-family: var(--display);
+        font-size: clamp(68px, 10.6vw, 156px);
+        line-height: 0.86;
+        font-weight: 700;
+        letter-spacing: -0.045em;
         color: #f4fbff;
-        text-shadow:
-          0 0 16px rgba(53, 242, 255, 0.7),
-          0 0 64px rgba(53, 242, 255, 0.35),
-          6px 6px 0 rgba(255, 61, 154, 0.28);
+        background: linear-gradient(180deg, #ffffff 14%, #c3f2ff 52%, #66d5ff 82%, #4aa8ff 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        -webkit-text-fill-color: transparent;
+        filter: drop-shadow(0 0 26px rgba(53, 242, 255, 0.28)) drop-shadow(0 14px 28px rgba(0, 0, 0, 0.55));
       }
 
       .lead {
-        max-width: 52ch;
-        margin: 0 0 clamp(36px, 6vw, 56px);
-        font-size: clamp(16px, 2vw, 19px);
-        line-height: 1.6;
-        color: #a9b9d6;
+        max-width: 40ch;
+        margin: 0 0 26px;
+        font-size: clamp(15.5px, 1.35vw, 18.5px);
+        line-height: 1.65;
+        color: #aebfd9;
       }
 
-      /* ---------- Section head ---------- */
+      .lead strong {
+        color: #e9f6ff;
+        font-weight: 600;
+      }
+
+      .hero-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 22px;
+      }
+
+      .btn-primary {
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        min-height: 50px;
+        padding: 0 22px;
+        border-radius: 14px;
+        color: #04121c;
+        font-family: var(--display);
+        font-size: 15px;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+        text-decoration: none;
+        background: linear-gradient(180deg, #b9f6ff 0%, #52e4ff 48%, #28c9ef 100%);
+        box-shadow:
+          0 12px 30px rgba(35, 205, 243, 0.26),
+          0 2px 0 rgba(255, 255, 255, 0.55) inset,
+          0 -2px 0 rgba(4, 30, 52, 0.28) inset;
+        transition:
+          transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1),
+          box-shadow 0.25s ease,
+          filter 0.2s ease;
+      }
+
+      .btn-primary:hover,
+      .btn-primary:focus-visible {
+        transform: translateY(-2px);
+        filter: brightness(1.05);
+        outline: none;
+        box-shadow:
+          0 16px 38px rgba(35, 205, 243, 0.34),
+          0 0 0 3px rgba(53, 242, 255, 0.18),
+          0 2px 0 rgba(255, 255, 255, 0.55) inset;
+      }
+
+      .btn-primary:focus-visible {
+        outline: 2px solid #b9f6ff;
+        outline-offset: 3px;
+      }
+
+      .btn-primary svg {
+        width: 15px;
+        height: 15px;
+      }
+
+      .scene-hint {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin: 0 0 22px;
+        font-family: var(--mono);
+        font-size: 10.5px;
+        line-height: 1.6;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        color: #8fa5c8;
+      }
+
+      .scene-hint__touch {
+        display: none;
+      }
+
+      .scene-hint i {
+        flex: none;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--cyan);
+        box-shadow: 0 0 10px var(--cyan);
+        animation: blink 2.6s ease-in-out infinite;
+      }
+
+      .hero-stats {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 22px 28px;
+        margin: 0;
+        padding-top: 20px;
+        border-top: 1px solid rgba(142, 166, 208, 0.15);
+      }
+
+      .hero-stat strong {
+        display: block;
+        font-family: var(--display);
+        font-size: 21px;
+        font-weight: 600;
+        line-height: 1.15;
+        color: #fff;
+      }
+
+      .hero-stat span {
+        display: block;
+        margin-top: 4px;
+        font-family: var(--mono);
+        font-size: 10px;
+        letter-spacing: 0.16em;
+        text-transform: uppercase;
+        color: #8297bd;
+      }
+
+      .hero-stage {
+        align-self: stretch;
+        min-height: 420px;
+        pointer-events: none;
+      }
+
+      /* ---------- Section & cards ---------- */
+      main {
+        position: relative;
+        padding-top: 8px;
+      }
+
       .section-head {
+        scroll-margin-top: 104px;
         display: flex;
         align-items: center;
         gap: 16px;
         margin-bottom: 18px;
         font-family: var(--mono);
-        font-size: 12px;
+        font-size: 11.5px;
         letter-spacing: 0.22em;
         text-transform: uppercase;
       }
@@ -136,38 +552,46 @@
       .section-head .rule {
         flex: 1;
         height: 1px;
-        background: linear-gradient(90deg, var(--line), transparent);
+        background: linear-gradient(90deg, rgba(142, 166, 208, 0.28), transparent);
       }
 
       .section-head .count {
-        color: #6f82a6;
+        color: var(--dim);
       }
 
-      /* ---------- Grid & cards ---------- */
       .grid {
         display: grid;
-        grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 18px;
       }
 
       .card {
         --accent: var(--cyan);
+        --mx: 24%;
+        --my: 0%;
         position: relative;
+        isolation: isolate;
         display: flex;
         flex-direction: column;
-        gap: 14px;
-        min-height: 268px;
-        padding: 24px;
+        gap: 12px;
+        min-height: 292px;
+        padding: 22px;
         overflow: hidden;
-        border-radius: 18px;
-        border: 1px solid rgba(132, 150, 184, 0.18);
-        background: linear-gradient(165deg, rgba(17, 21, 44, 0.86), rgba(8, 10, 24, 0.92));
+        border-radius: 20px;
+        border: 1px solid rgba(142, 166, 208, 0.16);
+        background: linear-gradient(165deg, rgba(15, 21, 44, 0.86), rgba(5, 8, 18, 0.93));
+        box-shadow:
+          0 14px 42px rgba(0, 0, 0, 0.34),
+          inset 0 1px 0 rgba(255, 255, 255, 0.06);
+        backdrop-filter: blur(16px) saturate(125%);
+        -webkit-backdrop-filter: blur(16px) saturate(125%);
         color: inherit;
         text-decoration: none;
         transition:
-          transform 0.2s ease,
-          border-color 0.2s ease,
-          box-shadow 0.2s ease;
+          transform 0.28s cubic-bezier(0.2, 0.7, 0.2, 1),
+          border-color 0.25s ease,
+          box-shadow 0.25s ease,
+          background 0.25s ease;
       }
 
       .card::before {
@@ -176,31 +600,33 @@
         inset: 0 0 auto 0;
         height: 1px;
         background: linear-gradient(90deg, transparent, var(--accent), transparent);
-        opacity: 0.55;
+        opacity: 0.6;
       }
 
       .card::after {
         content: '';
         position: absolute;
         inset: 0;
+        z-index: -1;
         pointer-events: none;
         opacity: 0;
         background: radial-gradient(
-          320px 190px at 18% 0%,
+          300px circle at var(--mx) var(--my),
           color-mix(in srgb, var(--accent) 22%, transparent),
-          transparent 70%
+          transparent 68%
         );
-        transition: opacity 0.2s ease;
+        transition: opacity 0.25s ease;
       }
 
       .card:hover,
-      .card:focus-visible {
-        transform: translateY(-4px);
-        border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+      .card:focus-visible,
+      .card.is-linked {
+        transform: translateY(-5px);
+        border-color: color-mix(in srgb, var(--accent) 52%, transparent);
         box-shadow:
-          0 18px 50px rgba(0, 0, 0, 0.45),
-          0 0 36px color-mix(in srgb, var(--accent) 20%, transparent);
-        outline: none;
+          0 24px 60px rgba(0, 0, 0, 0.5),
+          0 0 42px color-mix(in srgb, var(--accent) 16%, transparent),
+          inset 0 1px 0 rgba(255, 255, 255, 0.1);
       }
 
       .card:focus-visible {
@@ -209,7 +635,8 @@
       }
 
       .card:hover::after,
-      .card:focus-visible::after {
+      .card:focus-visible::after,
+      .card.is-linked::after {
         opacity: 1;
       }
 
@@ -218,13 +645,35 @@
         z-index: 1;
       }
 
+      .card-glyph {
+        position: absolute;
+        top: 10px;
+        right: 12px;
+        z-index: 0;
+        width: 96px;
+        height: 96px;
+        color: var(--accent);
+        opacity: 0.18;
+        pointer-events: none;
+        transition:
+          opacity 0.25s ease,
+          transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+      }
+
+      .card:hover .card-glyph,
+      .card:focus-visible .card-glyph,
+      .card.is-linked .card-glyph {
+        opacity: 0.32;
+        transform: rotate(-5deg) scale(1.06);
+      }
+
       .card-top {
         display: flex;
         justify-content: space-between;
         align-items: center;
         gap: 10px;
         font-family: var(--mono);
-        font-size: 11px;
+        font-size: 10.5px;
         letter-spacing: 0.18em;
         text-transform: uppercase;
         color: var(--muted);
@@ -234,20 +683,33 @@
         color: var(--accent);
       }
 
+      .card-tag {
+        padding: 4px 9px;
+        border-radius: 999px;
+        border: 1px solid rgba(142, 166, 208, 0.16);
+        background: rgba(4, 7, 16, 0.42);
+        font-size: 9.5px;
+        letter-spacing: 0.14em;
+        color: #a9bbd8;
+      }
+
       .card-title {
-        margin: 0;
-        font-size: 26px;
-        line-height: 1.1;
-        letter-spacing: -0.01em;
+        margin: 2px 0 0;
+        max-width: 82%;
+        font-family: var(--display);
+        font-size: clamp(24px, 2.2vw, 29px);
+        line-height: 1.08;
+        font-weight: 600;
+        letter-spacing: -0.02em;
         color: #fff;
       }
 
       .card-desc {
         flex: 1;
         margin: 0;
-        font-size: 14.5px;
-        line-height: 1.6;
-        color: #93a4c4;
+        font-size: 14px;
+        line-height: 1.62;
+        color: #a9bbd9;
       }
 
       .card-desc code {
@@ -262,9 +724,9 @@
         justify-content: space-between;
         gap: 8px 12px;
         font-family: var(--mono);
-        font-size: 11px;
+        font-size: 10.5px;
         letter-spacing: 0.06em;
-        color: #6f82a6;
+        color: var(--dim);
       }
 
       .card-best {
@@ -276,23 +738,35 @@
         justify-content: space-between;
         align-items: center;
         gap: 10px;
-        padding-top: 14px;
-        border-top: 1px solid rgba(132, 150, 184, 0.14);
+        padding-top: 13px;
+        border-top: 1px solid rgba(142, 166, 208, 0.14);
         font-family: var(--mono);
-        font-size: 12px;
+        font-size: 11px;
         letter-spacing: 0.16em;
         text-transform: uppercase;
         color: var(--accent);
       }
 
       .card-arrow {
-        font-size: 18px;
+        display: grid;
+        place-items: center;
+        width: 26px;
+        height: 26px;
+        border-radius: 50%;
+        border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+        background: color-mix(in srgb, var(--accent) 10%, transparent);
+        font-size: 14px;
+        line-height: 1;
         letter-spacing: 0;
-        transition: transform 0.2s ease;
+        transition:
+          transform 0.22s ease,
+          background 0.22s ease;
       }
 
-      .card:hover .card-arrow {
-        transform: translateX(4px);
+      .card:hover .card-arrow,
+      .card:focus-visible .card-arrow {
+        transform: translateX(3px);
+        background: color-mix(in srgb, var(--accent) 22%, transparent);
       }
 
       .card-soon {
@@ -303,7 +777,7 @@
 
       .card-soon:hover {
         transform: none;
-        border-color: rgba(132, 150, 184, 0.18);
+        border-color: rgba(142, 166, 208, 0.16);
         box-shadow: none;
       }
 
@@ -317,13 +791,23 @@
         flex-wrap: wrap;
         justify-content: space-between;
         gap: 8px 20px;
-        margin-top: clamp(40px, 7vw, 64px);
+        margin-top: clamp(36px, 6vw, 56px);
         padding-top: 20px;
         border-top: 1px solid var(--line);
         font-family: var(--mono);
-        font-size: 11px;
+        font-size: 10.5px;
         letter-spacing: 0.08em;
-        color: #62759a;
+        color: #6b7fa4;
+      }
+
+      .foot a {
+        color: #9db0d0;
+        text-decoration: none;
+      }
+
+      .foot a:hover,
+      .foot a:focus-visible {
+        color: #fff;
       }
 
       @keyframes blink {
@@ -332,9 +816,108 @@
         }
       }
 
-      @media (max-width: 560px) {
+      @media (max-width: 760px), (hover: none) and (pointer: coarse) {
+        .scene-hint__fine {
+          display: none;
+        }
+
+        .scene-hint__touch {
+          display: inline;
+        }
+      }
+
+      @media (max-width: 920px) {
+        .hero {
+          grid-template-columns: 1fr;
+          min-height: max(calc(93svh + 84px), 784px);
+          align-items: start;
+          padding-top: 96px;
+        }
+
+        .hero-copy {
+          max-width: 560px;
+        }
+
+        .hero-stage {
+          display: none;
+        }
+
+        .grid {
+          grid-template-columns: repeat(auto-fit, minmax(255px, 1fr));
+        }
+
+        .scene-shade {
+          background:
+            linear-gradient(
+              180deg,
+              rgba(4, 5, 15, 0.97) 0%,
+              rgba(4, 5, 15, 0.9) 26%,
+              rgba(4, 5, 15, 0.55) 49%,
+              rgba(4, 5, 15, 0.08) 68%,
+              rgba(4, 5, 15, 0.55) 100%
+            ),
+            linear-gradient(90deg, rgba(4, 5, 15, 0.55), transparent 30%, transparent 70%, rgba(4, 5, 15, 0.55));
+        }
+      }
+
+      @media (max-width: 620px) {
         .wrap {
-          width: min(1080px, 100% - 32px);
+          width: min(1180px, 100% - 32px);
+        }
+
+        .topbar {
+          height: 72px;
+          padding-inline: 16px;
+        }
+
+        .nav-link {
+          display: none;
+        }
+
+        .brand small,
+        .brand-sep {
+          display: none;
+        }
+
+        .idebox-btn {
+          padding-right: 13px;
+          font-size: 13px;
+        }
+
+        .hero {
+          min-height: max(calc(94svh + 72px), 762px);
+          padding-top: 78px;
+        }
+
+        .hero h1 {
+          font-size: clamp(64px, 21vw, 104px);
+        }
+
+        .lead {
+          font-size: 15px;
+          margin-bottom: 22px;
+        }
+
+        .hero-actions {
+          gap: 10px;
+        }
+
+        .btn-primary,
+        .idebox-btn--lg {
+          min-height: 48px;
+          font-size: 14px;
+        }
+
+        .hero-stats {
+          gap: 16px 22px;
+        }
+
+        .hero-stat strong {
+          font-size: 18px;
+        }
+
+        .grid {
+          grid-template-columns: 1fr;
         }
 
         .card {
@@ -343,43 +926,200 @@
       }
 
       @media (prefers-reduced-motion: reduce) {
-        .eyebrow::before {
+        html {
+          scroll-behavior: auto;
+        }
+
+        .eyebrow::before,
+        .scene-hint i {
           animation: none;
         }
 
         .card,
         .card::after,
-        .card-arrow {
+        .card-glyph,
+        .card-arrow,
+        .idebox-btn,
+        .idebox-btn::after,
+        .idebox-btn__arrow,
+        .btn-primary,
+        .scene-shell {
           transition: none;
         }
       }
     </style>
   </head>
   <body>
+    <div class="scene-shell" id="scene-shell" aria-hidden="true">
+      <canvas id="hub-scene"></canvas>
+      <div class="scene-shade"></div>
+    </div>
+
     <div class="wrap">
-      <header class="hero">
-        <p class="eyebrow">Web Arcade · Three.js</p>
-        <h1>ARCADE</h1>
-        <p class="lead">
-          Mini game cepat di browser. Pilih game, kejar skor, dan pecahkan rekor — semuanya
-          jalan langsung di tab ini.
-        </p>
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="Arcade — beranda">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 64 64" fill="none">
+              <path
+                d="M32 9 49 51 32 42 15 51Z"
+                stroke="url(#brandStroke)"
+                stroke-width="5"
+                stroke-linejoin="round"
+              />
+              <defs>
+                <linearGradient id="brandStroke" x1="12" y1="10" x2="52" y2="52" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#35f2ff" />
+                  <stop offset="0.55" stop-color="#9a7bff" />
+                  <stop offset="1" stop-color="#ff3d9a" />
+                </linearGradient>
+              </defs>
+            </svg>
+          </span>
+          <span>Arcade</span>
+          <span class="brand-sep" aria-hidden="true">/</span>
+          <small>Idebox</small>
+        </a>
+
+        <nav class="topnav" aria-label="Navigasi utama">
+          <a class="nav-link" href="#games">Game</a>
+          <a
+            class="idebox-btn"
+            href="https://www.idebox.my.id/"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Buka situs Idebox di tab baru"
+          >
+            <span class="idebox-btn__icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path
+                  d="M12 2.9 19.6 7.3v9.4L12 21.1 4.4 16.7V7.3L12 2.9Z"
+                  stroke="#dff8ff"
+                  stroke-width="1.5"
+                  stroke-linejoin="round"
+                />
+                <path d="M4.8 7.5 12 11.8l7.2-4.3M12 11.8v8.9" stroke="#a9e9ff" stroke-width="1.35" />
+                <path d="M8.1 5.1 15.9 9.6" stroke="#ff9ccb" stroke-width="1.35" />
+              </svg>
+            </span>
+            <span>Ke Idebox</span>
+            <svg class="idebox-btn__arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+              <path
+                d="M4.2 11.8 11.6 4.4M5.6 4.4h6v6"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </a>
+        </nav>
       </header>
 
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <p class="eyebrow">Web Arcade · Three.js</p>
+          <h1 id="hero-title">ARCADE</h1>
+          <p class="lead">
+            Koleksi mini game <strong>3D langsung di browser</strong>. Pilih kabinetnya, kejar skor
+            tertinggi, dan pecahkan rekor — tanpa install, tanpa menunggu.
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn-primary" href="#games">
+              <span>Main sekarang</span>
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M8 3v10M4 9l4 4 4-4"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </a>
+            <a
+              class="idebox-btn idebox-btn--lg"
+              href="https://www.idebox.my.id/"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span class="idebox-btn__icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none">
+                  <path
+                    d="M12 2.9 19.6 7.3v9.4L12 21.1 4.4 16.7V7.3L12 2.9Z"
+                    stroke="#dff8ff"
+                    stroke-width="1.5"
+                    stroke-linejoin="round"
+                  />
+                  <path d="M4.8 7.5 12 11.8l7.2-4.3M12 11.8v8.9" stroke="#a9e9ff" stroke-width="1.35" />
+                  <path d="M8.1 5.1 15.9 9.6" stroke="#ff9ccb" stroke-width="1.35" />
+                </svg>
+              </span>
+              <span>Ke Idebox</span>
+              <svg class="idebox-btn__arrow" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M4.2 11.8 11.6 4.4M5.6 4.4h6v6"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </a>
+          </div>
+
+          <p class="scene-hint">
+            <i aria-hidden="true"></i>
+            <span class="scene-hint__fine"
+              >Gerakkan kursor untuk menggeser cahaya · sorot atau klik kabinet untuk main</span
+            >
+            <span class="scene-hint__touch"
+              >Sentuh kabinet untuk mulai · gerakkan jari untuk menggeser cahaya</span
+            >
+          </p>
+
+          <div class="hero-stats">
+            <div class="hero-stat">
+              <strong id="stat-games">3</strong>
+              <span>Game 3D</span>
+            </div>
+            <div class="hero-stat">
+              <strong>60 FPS</strong>
+              <span>Real-time WebGL</span>
+            </div>
+            <div class="hero-stat">
+              <strong>Lokal</strong>
+              <span>Rekor tersimpan</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-stage" aria-hidden="true"></div>
+      </section>
+
       <main>
-        <div class="section-head">
+        <div class="section-head" id="games">
           <h2>Pilih game</h2>
           <span class="rule" aria-hidden="true"></span>
           <span class="count" id="count"></span>
         </div>
-        <div class="grid" id="games"></div>
+        <div class="grid" id="games-grid"></div>
       </main>
 
       <footer class="foot">
         <span>Rekor tersimpan lokal di browser</span>
-        <span>Vite + Vanilla JS + Three.js</span>
+        <span>
+          <a href="https://www.idebox.my.id/" target="_blank" rel="noopener noreferrer">idebox.my.id</a>
+          · Vite + Vanilla JS + Three.js
+        </span>
       </footer>
     </div>
+
+    <noscript>
+      <p style="position: relative; z-index: 3; padding: 20px; color: #fff">
+        Aktifkan JavaScript untuk memainkan mini game Arcade.
+      </p>
+    </noscript>
 
     <script type="module" src="/src/hub.js"></script>
   </body>

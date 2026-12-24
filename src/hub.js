@@ -36,6 +36,33 @@ const games = [
   },
 ];
 
+const glyphs = {
+  berlayar: `
+    <path d="M14 68c6-4 12-4 18 0s12 4 18 0 12-4 18 0 12 4 18 0" />
+    <path d="M30 62h44l-7 10H37l-7-10Z" />
+    <path d="M54 16v44M54 20l20 31H54V20ZM50 28 36 51h14V28Z" />
+  `,
+  galaxy: `
+    <circle cx="50" cy="52" r="19" />
+    <ellipse cx="50" cy="52" rx="42" ry="15" transform="rotate(-22 50 52)" />
+    <circle cx="82" cy="30" r="6" />
+    <path d="M20 24v10M15 29h10M78 72v8M74 76h8" />
+  `,
+  melayang: `
+    <path d="M16 66 84 24 62 80 46 58 16 66Z" />
+    <path d="m46 58 38-34M46 58l12-14" />
+    <path d="M12 44c8-8 16-8 24 0" opacity=".6" />
+  `,
+  // Ikon bawaan untuk game yang belum punya glyph khusus.
+  default: `
+    <rect x="20" y="38" width="60" height="30" rx="14" />
+    <path d="M34 48v10M29 53h10" />
+    <circle cx="62" cy="50" r="2.4" />
+    <circle cx="70" cy="57" r="2.4" />
+    <path d="M50 68v10M34 78h32" />
+  `,
+};
+
 const placeholderCount = 0;
 
 // Progres eksplorasi tata surya disimpan oleh game galaxy di localStorage.
@@ -50,16 +77,20 @@ function getGalaxyProgress() {
 
 function gameCard(game, index) {
   const best = getHighScore(game.id);
+  const galaxyProgress = getGalaxyProgress();
   const bestLabel =
     game.id === 'galaxy'
-      ? getGalaxyProgress() > 0
-        ? `${getGalaxyProgress()} dijelajahi`
+      ? galaxyProgress > 0
+        ? `${galaxyProgress} dijelajahi`
         : 'Belum dijelajahi'
       : best > 0
         ? `Rekor ${best}`
         : 'Belum ada rekor';
   return `
-    <a class="card" href="${game.href}" style="--accent: ${game.accent}">
+    <a class="card" href="${game.href}" style="--accent: ${game.accent}" data-game="${game.id}">
+      <svg class="card-glyph" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        ${glyphs[game.id] || glyphs.default}
+      </svg>
       <div class="card-top">
         <span class="card-index">${String(index + 1).padStart(2, '0')}</span>
         <span class="card-tag">${game.tag}</span>
@@ -94,8 +125,76 @@ function placeholderCard(index) {
   `;
 }
 
-document.getElementById('count').textContent = `${games.length} tersedia`;
-document.getElementById('games').innerHTML = [
-  ...games.map(gameCard),
-  ...Array.from({ length: placeholderCount }, (_, i) => placeholderCard(games.length + i)),
-].join('');
+const grid = document.getElementById('games-grid');
+const count = document.getElementById('count');
+const statGames = document.getElementById('stat-games');
+
+if (count) count.textContent = `${games.length} tersedia`;
+if (statGames) statGames.textContent = String(games.length);
+if (grid) {
+  grid.innerHTML = [
+    ...games.map(gameCard),
+    ...Array.from({ length: placeholderCount }, (_, i) => placeholderCard(games.length + i)),
+  ].join('');
+}
+
+/* ---------------- Latar 3D interaktif ---------------- */
+
+const canvas = document.getElementById('hub-scene');
+const shell = document.getElementById('scene-shell');
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+let hubScene = null;
+let activeGameId = null;
+
+const cards = grid ? [...grid.querySelectorAll('.card[data-game]')] : [];
+
+function setActiveGame(id) {
+  activeGameId = id;
+  hubScene?.setActive(id);
+}
+
+for (const card of cards) {
+  const id = card.dataset.game;
+
+  card.addEventListener('pointerenter', () => setActiveGame(id));
+  card.addEventListener('pointerleave', () => {
+    if (activeGameId === id) setActiveGame(null);
+  });
+  card.addEventListener('focus', () => setActiveGame(id));
+  card.addEventListener('blur', () => {
+    if (activeGameId === id) setActiveGame(null);
+  });
+  card.addEventListener('pointermove', (e) => {
+    const rect = card.getBoundingClientRect();
+    card.style.setProperty('--mx', `${((e.clientX - rect.left) / rect.width) * 100}%`);
+    card.style.setProperty('--my', `${((e.clientY - rect.top) / rect.height) * 100}%`);
+  });
+}
+
+function hasWebGL() {
+  try {
+    const probe = document.createElement('canvas');
+    return Boolean(probe.getContext('webgl2') || probe.getContext('webgl'));
+  } catch {
+    return false;
+  }
+}
+
+if (canvas && shell && hasWebGL()) {
+  import('./hub-scene.js')
+    .then(({ initHubScene }) => {
+      hubScene = initHubScene({
+        canvas,
+        shell,
+        games,
+        reducedMotion,
+      });
+      if (activeGameId) hubScene.setActive(activeGameId);
+    })
+    .catch((err) => {
+      console.warn('[arcade] Latar 3D tidak dapat dimuat:', err);
+      document.documentElement.classList.add('no-webgl');
+    });
+} else {
+  document.documentElement.classList.add('no-webgl');
+}
