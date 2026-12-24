@@ -24,9 +24,19 @@ const games = [
     accent: '#ffb15c',
     href: '/src/games/galaxy/index.html',
   },
+  {
+    id: 'melayang',
+    title: 'Melayang',
+    tag: 'Terbang · 3D',
+    description:
+      'Kendarai pesawat kertas melintasi lembah: tembus ring beruntun untuk combo, dan manfaatkan arus naik agar tetap melayang.',
+    controls: 'A D · W S',
+    accent: '#86d8ff',
+    href: '/src/games/melayang/index.html',
+  },
 ];
 
-const placeholderCount = 1;
+const placeholderCount = 0;
 
 // Progres eksplorasi tata surya disimpan oleh game galaxy di localStorage.
 function getGalaxyProgress() {

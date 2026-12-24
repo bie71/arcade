@@ -10,6 +10,7 @@ export default defineConfig({
         hub: page('./index.html'),
         berlayar: page('./src/games/berlayar/index.html'),
         galaxy: page('./src/games/galaxy/index.html'),
+        melayang: page('./src/games/melayang/index.html'),
       },
     },
   },

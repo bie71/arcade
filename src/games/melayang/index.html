@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1d5a7a" />
+    <meta
+      name="description"
+      content="Melayang — kendarai pesawat kertas 3D melintasi lembah, tembus ring untuk combo, dan manfaatkan arus termal untuk terbang lebih jauh."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d5a7a'/%3E%3Cpath d='M8 30 56 12 38 54 30 38Z' fill='%23f8eed9'/%3E%3Cpath d='M30 38 56 12 26 30Z' fill='%23ef6a45'/%3E%3C/svg%3E"
+    />
+    <title>Melayang — Arcade</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./melayang.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="sky" aria-label="Pemandangan 3D lembah dan pesawat kertas yang melayang"></canvas>
+
+    <div id="loader" class="ml-loader" role="status" aria-live="polite">
+      <div class="ml-loader__plane" aria-hidden="true"><span></span></div>
+      <p class="ml-loader__label" id="loader-label">Menyiapkan lembah &amp; angin…</p>
+    </div>
+
+    <div id="app" class="ml-ui">
+      <header class="ml-top">
+        <div class="ml-brand">
+          <a class="ml-back" href="../../../index.html" aria-label="Kembali ke Hub">
+            <span aria-hidden="true">←</span>
+            <span><span class="ml-back__long">Kembali ke </span>Hub</span>
+          </a>
+          <div class="ml-brand__text">
+            <span class="ml-brand__kicker">Terbang 3D · Lembah Angin</span>
+            <strong class="ml-brand__title">Melayang</strong>
+          </div>
+        </div>
+
+        <div class="ml-score" aria-live="polite">
+          <div class="ml-score__cell ml-score__cell--main">
+            <span class="ml-score__label">Skor</span>
+            <strong id="score">0</strong>
+          </div>
+          <div class="ml-score__cell">
+            <span class="ml-score__label">Rekor</span>
+            <strong id="best">0</strong>
+          </div>
+        </div>
+
+        <nav class="ml-actions" aria-label="Kontrol permainan">
+          <button id="btn-sound" class="ml-btn" type="button" aria-pressed="true" title="Suara efek (M)">
+            <span class="ml-btn__key" aria-hidden="true">M</span>
+            <span id="sound-label">Suara</span>
+          </button>
+          <button id="btn-pause" class="ml-btn" type="button" aria-pressed="false" title="Jeda (P)">
+            <span class="ml-btn__key" aria-hidden="true">P</span>
+            <span id="pause-label">Jeda</span>
+          </button>
+        </nav>
+      </header>
+
+      <!-- Penunjuk ring berikutnya -->
+      <div id="target" class="ml-target" hidden>
+        <span class="ml-target__ring" aria-hidden="true"></span>
+        <span id="target-label">Ring berikutnya</span>
+        <b id="target-dist">0 m</b>
+      </div>
+
+      <!-- Lencana arus naik -->
+      <div id="thermal-badge" class="ml-thermal-badge" hidden>
+        <span aria-hidden="true">▲</span> Arus naik — naikkan hidung
+      </div>
+
+      <!-- Pop poin di tengah -->
+      <div id="pop" class="ml-pop" aria-hidden="true"></div>
+
+      <!-- Instrumen penerbangan -->
+      <section class="ml-dash" aria-label="Instrumen penerbangan">
+        <div class="ml-dial">
+          <span class="ml-dial__label">Kecepatan</span>
+          <div class="ml-dial__value"><strong id="speed">112</strong><em>km/j</em></div>
+          <div class="ml-dial__bar" aria-hidden="true"><span id="speed-bar"></span></div>
+        </div>
+        <div class="ml-dial">
+          <span class="ml-dial__label">Ketinggian</span>
+          <div class="ml-dial__value"><strong id="alt">28</strong><em>m</em></div>
+          <span id="vario" class="ml-vario">▼ 8 m/d</span>
+        </div>
+        <div class="ml-dial ml-dial--combo">
+          <span class="ml-dial__label">Combo</span>
+          <div class="ml-dial__value"><strong id="combo">×1</strong><em>rantai ring</em></div>
+          <span id="rings" class="ml-rings">0 ring</span>
+        </div>
+      </section>
+
+      <div id="toast" class="ml-toast" role="status" aria-live="polite"></div>
+
+      <footer class="ml-hints" aria-hidden="true">
+        <span class="ml-hints__item"><b>A / D</b> atau <b>← →</b> belok</span>
+        <span class="ml-hints__item"><b>W / S</b> atau <b>↑ ↓</b> naik-turun</span>
+        <span class="ml-hints__item ml-hints__item--keys"><b>P</b> jeda · <b>R</b> ulang · <b>M</b> suara</span>
+      </footer>
+
+      <!-- Kontrol sentuh -->
+      <div class="ml-touch" aria-label="Kontrol sentuh">
+        <div class="ml-touch__group ml-touch__group--turn">
+          <button type="button" data-key="left" aria-label="Belok kiri">◀</button>
+          <button type="button" data-key="right" aria-label="Belok kanan">▶</button>
+        </div>
+        <div class="ml-touch__group ml-touch__group--pitch">
+          <button type="button" data-key="up" aria-label="Naikkan hidung">▲</button>
+          <button type="button" data-key="down" aria-label="Turunkan hidung">▼</button>
+        </div>
+      </div>
+
+      <!-- Layar pembuka -->
+      <section id="intro" class="ml-intro" aria-labelledby="intro-title">
+        <a class="ml-back ml-intro__back" href="../../../index.html">
+          <span aria-hidden="true">←</span>
+          <span>Kembali ke Hub</span>
+        </a>
+        <div class="ml-intro__inner">
+          <p class="ml-intro__eyebrow"><span aria-hidden="true"></span> Terbang 3D · Lembah Angin</p>
+          <h1 class="ml-intro__title" id="intro-title">Melayang<br /><em>di Lembah Angin</em></h1>
+          <p class="ml-intro__lead">
+            Kendarai pesawat kertas melintasi lembah: tikung kiri-kanan, atur naik-turun, tembus
+            ring untuk menjaga combo, dan manfaatkan arus naik agar tetap tinggi.
+          </p>
+          <div class="ml-intro__stats">
+            <div><b>1 m</b><span>Poin jarak</span></div>
+            <div><b>×10</b><span>Combo ring</span></div>
+            <div><b>∞</b><span>Lembah terbang</span></div>
+          </div>
+          <div class="ml-intro__keys">
+            <div><kbd>A</kbd><kbd>D</kbd><span>Belok kiri / kanan</span></div>
+            <div><kbd>W</kbd><kbd>S</kbd><span>Naikkan / turunkan hidung</span></div>
+            <div><kbd>P</kbd><kbd>R</kbd><span>Jeda / ulang penerbangan</span></div>
+            <div><kbd>M</kbd><span>Nyalakan / matikan suara</span></div>
+          </div>
+          <div class="ml-intro__cta">
+            <button id="btn-start" class="ml-btn-start" type="button">
+              <span>Mulai Melayang</span>
+              <span class="ml-btn-start__icon" aria-hidden="true">→</span>
+            </button>
+            <p class="ml-intro__note">Langsung di browser · rekor tersimpan otomatis</p>
+          </div>
+        </div>
+        <p class="ml-intro__disclaimer">
+          Skor = jarak terbang + poin ring. Jangan biarkan pesawat menyentuh lembah atau sungai.
+        </p>
+      </section>
+
+      <!-- Jeda -->
+      <div id="pause-overlay" class="ml-pause" hidden>
+        <div class="ml-pause__panel" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+          <span class="ml-pause__kicker">Penerbangan ditahan</span>
+          <h2 id="pause-title">Dijeda</h2>
+          <p>Angin masih menunggu. Lanjutkan kapan saja.</p>
+          <div class="ml-pause__actions">
+            <button id="btn-resume" class="ml-btn-start ml-btn-start--small" type="button">
+              <span>Lanjut Terbang</span>
+              <span class="ml-btn-start__icon" aria-hidden="true">→</span>
+            </button>
+            <button id="btn-restart-pause" class="ml-btn-ghost" type="button">Ulangi dari awal</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Akhir penerbangan -->
+      <div id="over" class="ml-over" hidden>
+        <div class="ml-over__panel" role="dialog" aria-modal="true" aria-labelledby="over-title">
+          <span class="ml-over__kicker" id="over-kicker">Penerbangan selesai</span>
+          <h2 id="over-title">Melayang usai</h2>
+          <p class="ml-over__reason" id="over-reason">Pesawat menyentuh lembah.</p>
+          <div class="ml-over__score">
+            <span>Skor akhir</span>
+            <strong id="over-score">0</strong>
+            <em id="over-best">Rekor 0</em>
+          </div>
+          <div class="ml-over__stats">
+            <div><b id="over-dist">0</b><span>meter jarak</span></div>
+            <div><b id="over-rings">0</b><span>ring ditembus</span></div>
+            <div><b id="over-combo">×1</b><span>combo terbaik</span></div>
+          </div>
+          <div class="ml-over__actions">
+            <button id="btn-again" class="ml-btn-start" type="button">
+              <span>Terbang Lagi</span>
+              <span class="ml-btn-start__icon" aria-hidden="true">↻</span>
+            </button>
+            <a class="ml-btn-ghost" href="../../../index.html">Kembali ke Hub</a>
+          </div>
+          <p class="ml-over__note">Tekan <kbd>R</kbd> untuk langsung mengudara lagi</p>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
