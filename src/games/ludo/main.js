@@ -1665,6 +1665,9 @@ function afterRoll() {
 
   if (moves.length === 0) {
     setHint(`${player.name} tidak ada langkah. Giliran berikutnya.`);
+    // Tidak lewat movePawn → maju giliran di sini (endMove tidak lagi
+    // menambah turn; itu tugas movePawn/nextTurn).
+    state.turn = (state.turn + 1) % state.players.length;
     endMove(false);
     return;
   }
