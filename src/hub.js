@@ -1,6 +1,7 @@
 import { getHighScore } from './shared/storage.js';
 import { initAuth } from './shared/auth.js';
 import { createLeaderboard } from './shared/leaderboard.js';
+import { SCREEN_DRAWERS } from './hub-scene.js';
 
 // Daftar game di hub.
 // Nambah game baru: buat folder di src/games/<id>/, daftarkan halamannya di
@@ -48,40 +49,6 @@ const games = [
   },
 ];
 
-const glyphs = {
-  berlayar: `
-    <path d="M14 68c6-4 12-4 18 0s12 4 18 0 12-4 18 0 12 4 18 0" />
-    <path d="M30 62h44l-7 10H37l-7-10Z" />
-    <path d="M54 16v44M54 20l20 31H54V20ZM50 28 36 51h14V28Z" />
-  `,
-  galaxy: `
-    <circle cx="50" cy="52" r="19" />
-    <ellipse cx="50" cy="52" rx="42" ry="15" transform="rotate(-22 50 52)" />
-    <circle cx="82" cy="30" r="6" />
-    <path d="M20 24v10M15 29h10M78 72v8M74 76h8" />
-  `,
-  melayang: `
-    <path d="M16 66 84 24 62 80 46 58 16 66Z" />
-    <path d="m46 58 38-34M46 58l12-14" />
-    <path d="M12 44c8-8 16-8 24 0" opacity=".6" />
-  `,
-  ludo: `
-    <rect x="14" y="14" width="26" height="26" rx="7" />
-    <rect x="60" y="14" width="26" height="26" rx="7" />
-    <rect x="14" y="60" width="26" height="26" rx="7" />
-    <rect x="60" y="60" width="26" height="26" rx="7" />
-    <path d="M40 40h20v20H40z" />
-  `,
-  // Ikon bawaan untuk game yang belum punya glyph khusus.
-  default: `
-    <rect x="20" y="38" width="60" height="30" rx="14" />
-    <path d="M34 48v10M29 53h10" />
-    <circle cx="62" cy="50" r="2.4" />
-    <circle cx="70" cy="57" r="2.4" />
-    <path d="M50 68v10M34 78h32" />
-  `,
-};
-
 const placeholderCount = 0;
 
 // Progres eksplorasi tata surya disimpan oleh game galaxy di localStorage.
@@ -107,9 +74,7 @@ function gameCard(game, index) {
         : 'Belum ada rekor';
   return `
     <a class="card" href="${game.href}" style="--accent: ${game.accent}" data-game="${game.id}">
-      <svg class="card-glyph" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        ${glyphs[game.id] || glyphs.default}
-      </svg>
+      <canvas class="card-shot" width="384" height="288" data-shot="${game.id}" aria-hidden="true"></canvas>
       <div class="card-top">
         <span class="card-index">${String(index + 1).padStart(2, '0')}</span>
         <span class="card-tag">${game.tag}</span>
@@ -180,6 +145,40 @@ let hubScene = null;
 let activeGameId = null;
 
 const cards = grid ? [...grid.querySelectorAll('.card[data-game]')] : [];
+
+// Screenshot mini: gambar SCREEN_DRAWERS tiap game ke canvas di card.
+// 12 FPS biar hemat — cukup untuk preview.
+const shotCanvases = cards
+  .map((card) => card.querySelector('.card-shot'))
+  .filter(Boolean);
+let shotRaf = 0;
+function startShots() {
+  if (reducedMotion || !shotCanvases.length) return;
+  let last = 0;
+  const loop = (now) => {
+    shotRaf = requestAnimationFrame(loop);
+    if (now - last < 83) return;
+    last = now;
+    const t = now / 1000;
+    for (const cv of shotCanvases) {
+      const draw = SCREEN_DRAWERS[cv.dataset.shot];
+      if (!draw) continue;
+      const ctx = cv.getContext('2d');
+      ctx.save();
+      draw(ctx, cv.width, cv.height, t);
+      ctx.restore();
+    }
+  };
+  shotRaf = requestAnimationFrame(loop);
+}
+function stopShots() {
+  cancelAnimationFrame(shotRaf);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopShots();
+  else startShots();
+});
+startShots();
 
 function setActiveGame(id) {
   activeGameId = id;

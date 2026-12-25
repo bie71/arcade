@@ -218,6 +218,20 @@ function tween(duration, update, done) {
   });
 }
 
+// Fallback tick: rAF berhenti di tab background, padahal giliran bot menunggu
+// promise tween selesai — tanpa ini game nyangkut kalau tab tidak aktif.
+const tweenFallback = setInterval(() => {
+  if (disposed) {
+    clearInterval(tweenFallback);
+    return;
+  }
+  if (tweens.length === 0) return;
+  const now = performance.now();
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000)) * timeScale;
+  lastFrame = now;
+  updateTweens(dt * 1000);
+}, 50);
+
 function cancelTweens() {
   for (const item of tweens) {
     item.cancelled = true;
@@ -1781,17 +1795,17 @@ function openSetup(chosenMode) {
 
   if (mode === 'bot') {
     seats = [
-      { name: 'Kamu (Merah)', isBot: false },
-      { name: 'Bot Hijau', isBot: true },
-      { name: 'Bot Kuning', isBot: true },
-      { name: 'Bot Biru', isBot: true },
+      { name: 'Kamu (Merah)', isBot: false, color: COLORS[0] },
+      { name: 'Bot Hijau', isBot: true, color: COLORS[1] },
+      { name: 'Bot Kuning', isBot: true, color: COLORS[2] },
+      { name: 'Bot Biru', isBot: true, color: COLORS[3] },
     ];
     startGame();
     return;
   }
 
   // pass & mix: atur tiap seat manusia / bot / off (tidak ikut).
-  seats = seatNames.map((n) => ({ name: n, isBot: mode === 'mix', off: false }));
+  seats = seatNames.map((n, i) => ({ name: n, isBot: mode === 'mix', off: false, color: COLORS[i] }));
   renderSeats();
   introEl.hidden = true;
   setupEl.hidden = false;

@@ -664,26 +664,22 @@
         z-index: 1;
       }
 
-      .card-glyph {
+      .card-shot {
         position: absolute;
-        top: 10px;
-        right: 12px;
+        inset: 0;
         z-index: 0;
-        width: 96px;
-        height: 96px;
-        color: var(--accent);
-        opacity: 0.18;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        opacity: 0.34;
         pointer-events: none;
-        transition:
-          opacity 0.25s ease,
-          transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+        transition: opacity 0.25s ease;
       }
 
-      .card:hover .card-glyph,
-      .card:focus-visible .card-glyph,
-      .card.is-linked .card-glyph {
-        opacity: 0.32;
-        transform: rotate(-5deg) scale(1.06);
+      .card:hover .card-shot,
+      .card:focus-visible .card-shot,
+      .card.is-linked .card-shot {
+        opacity: 0.55;
       }
 
       .card-top {
@@ -956,7 +952,7 @@
 
         .card,
         .card::after,
-        .card-glyph,
+        .card-shot,
         .card-arrow,
         .idebox-btn,
         .idebox-btn::after,
@@ -1040,7 +1036,7 @@
           <p class="eyebrow">Web Arcade · Three.js</p>
           <h1 id="hero-title">ARCADE</h1>
           <p class="lead">
-            Koleksi mini game <strong>3D langsung di browser</strong>. Pilih kabinetnya, kejar skor
+            Koleksi mini game <strong>3D langsung di browser</strong>. Pilih game, kejar skor
             tertinggi, dan pecahkan rekor — tanpa install, tanpa menunggu.
           </p>
 
@@ -1091,10 +1087,10 @@
           <p class="scene-hint">
             <i aria-hidden="true"></i>
             <span class="scene-hint__fine"
-              >Gerakkan kursor untuk menggeser cahaya · sorot atau klik kabinet untuk main</span
+              >Gerakkan kursor untuk menggeser cahaya · pilih game untuk main</span
             >
             <span class="scene-hint__touch"
-              >Sentuh kabinet untuk mulai · gerakkan jari untuk menggeser cahaya</span
+              >Sentuh kartu game untuk mulai · gerakkan jari untuk menggeser cahaya</span
             >
           </p>
 

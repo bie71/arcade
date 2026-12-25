@@ -79,11 +79,13 @@ export function ringIndexOf(color, pathIndex) {
   return (START_INDEX[color] + pathIndex) % 52;
 }
 
-// seats: array { name, isBot } sepanjang 1-4, warna ikut urutan COLORS.
+// seats: array { name, isBot, color? } sepanjang 1-4. Warna ikut seat asli
+// (indeks seat = warna di COLORS) supaya seat yang di-off-kan tidak menggeser
+// warna pemain lain; fallback urutan COLORS kalau color tidak disediakan.
 export function createGame(seats) {
   return {
     players: seats.map((seat, i) => ({
-      color: COLORS[i],
+      color: seat.color || COLORS[i],
       name: seat.name,
       isBot: !!seat.isBot,
       pawns: [-1, -1, -1, -1],
