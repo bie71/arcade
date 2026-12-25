@@ -35,6 +35,8 @@ const diceFace = document.getElementById('dice-face');
 const diceHint = document.getElementById('dice-hint');
 const turnDot = document.getElementById('turn-dot');
 const turnName = document.getElementById('turn-name');
+const turnTimer = document.getElementById('turn-timer');
+const turnBarFill = document.getElementById('turn-bar-fill');
 const introEl = document.getElementById('intro');
 const setupEl = document.getElementById('setup');
 const overEl = document.getElementById('over');
@@ -85,6 +87,10 @@ let state = null;
 let phase = 'intro'; // intro | roll | pick | anim | over
 let pendingExtra = false; // giliran sama karena dadu 6 / capture / home
 let botTimer = 0;
+// Batas waktu per giliran (detik). Habis → auto lempar / auto pilih pion.
+const TURN_LIMIT = 30;
+let turnDeadline = 0;
+let turnTick = 0;
 let botRethrow = false;
 let diceShuffleTimer = 0;
 let runId = 0; // token supaya animasi lama tidak nyangkut setelah restart
@@ -1383,6 +1389,7 @@ function startGame() {
   overEl.hidden = true;
   clearTimeout(botTimer);
   stopDiceShuffle();
+  clearInterval(turnTick);
   cancelTweens();
   runId += 1;
   pulseFx = null;
@@ -1423,6 +1430,58 @@ function updateTurn() {
   turnName.textContent = player.name;
   turnDot.className = `ld-turn__dot ld-turn__dot--${player.color}`;
   if (playerLight) playerLight.color.set(PAWN_HEX[player.color]);
+  turnBarFill.className = `ld-turn-bar__fill ld-turn-bar__fill--${player.color}`;
+  startTurnClock();
+}
+
+// Timer 30 detik per giliran. Habis → aksi otomatis (lempar atau pilih pion).
+function startTurnClock() {
+  clearInterval(turnTick);
+  turnDeadline = performance.now() + TURN_LIMIT * 1000;
+  renderTimer(TURN_LIMIT);
+  turnTick = setInterval(() => {
+    if (!state || phase === 'over' || phase === 'intro') {
+      clearInterval(turnTick);
+      renderTimer(null);
+      return;
+    }
+    const left = Math.max(0, (turnDeadline - performance.now()) / 1000);
+    renderTimer(left);
+    if (left <= 0) {
+      clearInterval(turnTick);
+      autoPlayTurn();
+    }
+  }, 250);
+}
+
+function renderTimer(left) {
+  if (left === null) {
+    turnTimer.textContent = '';
+    turnTimer.classList.remove('ld-turn__timer--warn');
+    turnBarFill.classList.remove('ld-turn-bar__fill--warn');
+    turnBarFill.style.transform = 'scaleX(1)';
+    return;
+  }
+  const total = TURN_LIMIT;
+  turnTimer.textContent = `${Math.ceil(left)}s`;
+  turnBarFill.style.transform = `scaleX(${left / total})`;
+  const warn = left <= 5;
+  turnTimer.classList.toggle('ld-turn__timer--warn', warn);
+  turnBarFill.classList.toggle('ld-turn-bar__fill--warn', warn);
+}
+
+function autoPlayTurn() {
+  if (!state || phase === 'over') return;
+  if (phase === 'roll') {
+    addLog(`<b>${currentPlayer().name}</b> kehabisan waktu — dilempar otomatis.`);
+    doRoll();
+  } else if (phase === 'pick') {
+    const moves = legalPawns(state);
+    if (moves.length) {
+      addLog(`<b>${currentPlayer().name}</b> kehabisan waktu — pion dipilih otomatis.`);
+      onPawnClick(state.turn, moves[0]);
+    }
+  }
 }
 
 function setHint(html) {
@@ -1499,6 +1558,7 @@ function afterRoll() {
   }
 
   phase = 'pick';
+  startTurnClock();
   if (player.isBot) {
     setDiceEnabled(false);
     const pick = botChoose(state);
@@ -1581,6 +1641,8 @@ function endMove(extraRoll) {
 
 function finishGame() {
   phase = 'over';
+  clearInterval(turnTick);
+  renderTimer(null);
   setDiceEnabled(false);
   highlightMovable(null);
   hoverKey = null;
@@ -1750,6 +1812,7 @@ function dispose3D() {
     canvas.removeEventListener('wheel', onWheel);
   }
   clearTimeout(botTimer);
+  clearInterval(turnTick);
   clearInterval(diceShuffleTimer);
   cancelTweens();
 
