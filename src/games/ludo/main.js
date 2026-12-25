@@ -1742,10 +1742,9 @@ async function onPawnClick(pi, k) {
 
 function endMove(extraRoll) {
   if (!state || state.winner !== null) return; // finishGame yang tangani
-  if (!extraRoll) {
-    state.turn = (state.turn + 1) % state.players.length;
-    updateTurn();
-  }
+  // movePawn() sudah majuin state.turn kalau bukan giliran ekstra —
+  // jangan ditambah di sini lagi (dulu dobel → pemain ke-skip).
+  updateTurn();
   phase = 'roll';
   setDiceEnabled(!currentPlayer().isBot);
   maybeBotRoll();
