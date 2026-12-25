@@ -49,6 +49,8 @@ const btnPlay = document.getElementById('btn-play');
 const btnBack = document.getElementById('btn-back');
 const btnAgain = document.getElementById('btn-again');
 const btnRestart = document.getElementById('btn-restart');
+const btnPanel = document.getElementById('btn-panel');
+const appEl = document.getElementById('app');
 
 // Pips dadu: indeks 0-8 pada grid 3x3 untuk angka 1-6.
 const DICE_PIPS = {
@@ -1557,7 +1559,9 @@ function startTurnClock() {
     renderTimer(left);
     if (left <= 0) {
       clearInterval(turnTick);
-      autoPlayTurn();
+      // Hanya bot yang di-auto saat waktu habis; giliran manusia tidak
+      // pernah dimainkan otomatis (biar tidak "dibantu" mesin).
+      if (currentPlayer().isBot) autoPlayTurn();
     }
   }, 250);
 }
@@ -1886,6 +1890,17 @@ btnSound.addEventListener('click', () => {
   soundLabel.textContent = muted ? 'Bisu' : 'Suara';
 });
 
+// Panel pemain & log bisa disembunyikan biar papan terlihat penuh.
+let panelHidden = false;
+function setPanelHidden(hidden) {
+  panelHidden = hidden;
+  appEl.classList.toggle('ld-app--panel-hidden', hidden);
+  btnPanel.setAttribute('aria-pressed', String(!hidden));
+}
+btnPanel.addEventListener('click', () => setPanelHidden(!panelHidden));
+// Layar sempit: panel default tersembunyi (menutupi papan).
+if (window.matchMedia('(max-width: 900px)').matches) setPanelHidden(true);
+
 window.addEventListener('keydown', (event) => {
   if (event.code === 'Space' && state && phase === 'roll' && !currentPlayer().isBot) {
     event.preventDefault();
@@ -1894,6 +1909,8 @@ window.addEventListener('keydown', (event) => {
     btnRestart.click();
   } else if (event.code === 'KeyM') {
     btnSound.click();
+  } else if (event.code === 'KeyP') {
+    btnPanel.click();
   }
 });
 

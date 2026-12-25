@@ -250,6 +250,12 @@ a {
   width: 280px;
 }
 
+/* Panel mengambang di kanan atas papan; bisa disembunyikan biar tidak
+   menutupi papan, terutama di layar sempit. */
+.ld-app.ld-app--panel-hidden .ld-side {
+  display: none;
+}
+
 .ld-dice-box {
   display: flex;
   flex-direction: column;

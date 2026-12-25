@@ -1443,6 +1443,7 @@ export function initHubScene({ canvas, shell, games, reducedMotion = false }) {
   const refreshMeshes = () => {
     cabinetMeshes = [];
     for (const c of cabinets) {
+      if (!c.group.visible) continue; // kabinet disembunyikan → tidak clickable
       c.group.traverse((o) => {
         if (o.isMesh && o.userData.cabinetId) cabinetMeshes.push(o);
       });
