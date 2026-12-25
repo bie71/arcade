@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#10251c" />
+    <meta
+      name="description"
+      content="Ludo klasik 2-4 pemain: keluar dari nest dengan dadu 6, capai sel aman, dan lawan bisa kamu kembali ke nest."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2310251c'/%3E%3Crect x='10' y='10' width='20' height='20' rx='5' fill='%23ff6b5e'/%3E%3Crect x='34' y='10' width='20' height='20' rx='5' fill='%23ffd75e'/%3E%3Crect x='10' y='34' width='20' height='20' rx='5' fill='%2358cf8a'/%3E%3Crect x='34' y='34' width='20' height='20' rx='5' fill='%235aa9ff'/%3E%3C/svg%3E"
+    />
+    <title>Ludo — Arcade</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./ludo.css" />
+  </head>
+  <body>
+    <div id="app" class="ld-app">
+      <header class="ld-top">
+        <a class="ld-back" href="../../../index.html" aria-label="Kembali ke Hub">
+          <span aria-hidden="true">←</span><span>Hub</span>
+        </a>
+        <div class="ld-turn" aria-live="polite">
+          <span id="turn-dot" class="ld-turn__dot"></span>
+          <strong id="turn-name">Merah</strong>
+        </div>
+        <div class="ld-top__actions">
+          <button id="btn-sound" class="ld-btn" type="button" aria-pressed="true" title="Suara (M)">
+            <span id="sound-label">Suara</span>
+          </button>
+          <button id="btn-restart" class="ld-btn" type="button" title="Main lagi (R)">Ulangi</button>
+        </div>
+      </header>
+
+      <main class="ld-main">
+        <div class="ld-board-wrap">
+          <div id="board" class="ld-board" aria-label="Papan Ludo"></div>
+        </div>
+
+        <aside class="ld-side">
+          <div class="ld-dice-box">
+            <button id="btn-dice" class="ld-dice" type="button" aria-label="Lempar dadu (Spasi)">
+              <span id="dice-face" class="ld-dice__face">?</span>
+            </button>
+            <p id="dice-hint" class="ld-dice__hint">Giliran Merah — lempar dadu</p>
+          </div>
+
+          <section class="ld-players" aria-label="Pemain">
+            <div id="players"></div>
+          </section>
+
+          <section class="ld-log-box" aria-label="Log kejadian">
+            <h2 class="ld-log-title">Log</h2>
+            <ul id="log" class="ld-log"></ul>
+          </section>
+        </aside>
+      </main>
+
+      <!-- Layar pembuka -->
+      <section id="intro" class="ld-intro" aria-labelledby="intro-title">
+        <div class="ld-intro__panel">
+          <p class="ld-intro__eyebrow">Papan · Klasik</p>
+          <h1 class="ld-intro__title" id="intro-title">Ludo</h1>
+          <p class="ld-intro__lead">
+            Lemparkan dadu, keluarkan pion dari nest dengan angka 6, dan jadi pemain pertama yang
+            membawa keempat pionnya pulang.
+          </p>
+          <p class="ld-intro__note">Warna: merah, hijau, kuning, biru · semua pemain main di satu layar.</p>
+          <div class="ld-modes" role="group" aria-label="Pilih mode">
+            <button class="ld-mode" type="button" data-mode="bot">1 Pemain vs 3 Bot</button>
+            <button class="ld-mode" type="button" data-mode="pass">2-4 Pemain Lokal</button>
+            <button class="ld-mode" type="button" data-mode="mix">Campuran</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pilih pemain -->
+      <section id="setup" class="ld-intro" hidden aria-labelledby="setup-title">
+        <div class="ld-intro__panel">
+          <p class="ld-intro__eyebrow">Atur pemain</p>
+          <h2 class="ld-intro__title" id="setup-title">Pemain</h2>
+          <div id="seat-list" class="ld-seats"></div>
+          <div class="ld-intro__cta">
+            <button id="btn-play" class="ld-btn-start" type="button"><span>Mulai Main</span></button>
+            <button id="btn-back" class="ld-btn-ghost" type="button">Kembali</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Akhir permainan -->
+      <section id="over" class="ld-intro" hidden aria-labelledby="over-title">
+        <div class="ld-intro__panel">
+          <p class="ld-intro__eyebrow">Permainan selesai</p>
+          <h2 class="ld-intro__title" id="over-title">Menang!</h2>
+          <p class="ld-intro__lead" id="over-detail"></p>
+          <div class="ld-intro__cta">
+            <button id="btn-again" class="ld-btn-start" type="button"><span>Main Lagi</span></button>
+            <a class="ld-btn-ghost" href="../../../index.html">Kembali ke Hub</a>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

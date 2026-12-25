@@ -1,4 +1,6 @@
 import { getHighScore } from './shared/storage.js';
+import { initAuth } from './shared/auth.js';
+import { createLeaderboard } from './shared/leaderboard.js';
 
 // Daftar game di hub.
 // Nambah game baru: buat folder di src/games/<id>/, daftarkan halamannya di
@@ -25,6 +27,16 @@ const games = [
     href: '/src/games/galaxy/index.html',
   },
   {
+    id: 'racing',
+    title: 'Balapan Kota',
+    tag: 'Balap · 3D',
+    description:
+      'Balapan 3 putaran melintasi kota malam: kalahkan 3 mobil lawan, lewati checkpoint, dan catat lap tercepat untuk memecah rekor.',
+    controls: 'A D · W S',
+    accent: '#ffb15c',
+    href: '/src/games/racing/index.html',
+  },
+  {
     id: 'melayang',
     title: 'Melayang',
     tag: 'Terbang · 3D',
@@ -33,6 +45,16 @@ const games = [
     controls: 'A D · W S',
     accent: '#86d8ff',
     href: '/src/games/melayang/index.html',
+  },
+  {
+    id: 'ludo',
+    title: 'Ludo',
+    tag: 'Papan · 2-4 Pemain',
+    description:
+      'Ludo klasik di satu layar: lempar dadu, keluarkan pion dari nest dengan angka 6, dan jadi pemain pertama yang membawa keempat pionnya pulang.',
+    controls: 'Klik pion · Spasi lempar dadu',
+    accent: '#58cf8a',
+    href: '/src/games/ludo/index.html',
   },
 ];
 
@@ -52,6 +74,13 @@ const glyphs = {
     <path d="M16 66 84 24 62 80 46 58 16 66Z" />
     <path d="m46 58 38-34M46 58l12-14" />
     <path d="M12 44c8-8 16-8 24 0" opacity=".6" />
+  `,
+  ludo: `
+    <rect x="14" y="14" width="26" height="26" rx="7" />
+    <rect x="60" y="14" width="26" height="26" rx="7" />
+    <rect x="14" y="60" width="26" height="26" rx="7" />
+    <rect x="60" y="60" width="26" height="26" rx="7" />
+    <path d="M40 40h20v20H40z" />
   `,
   // Ikon bawaan untuk game yang belum punya glyph khusus.
   default: `
@@ -128,6 +157,20 @@ function placeholderCard(index) {
 const grid = document.getElementById('games-grid');
 const count = document.getElementById('count');
 const statGames = document.getElementById('stat-games');
+
+// Login Google (GIS) di navbar; kartu & rekor dirender ulang saat user berganti.
+initAuth({ onUser: () => {
+  if (grid) {
+    grid.innerHTML = [
+      ...games.map(gameCard),
+      ...Array.from({ length: placeholderCount }, (_, i) => placeholderCard(games.length + i)),
+    ].join('');
+  }
+} });
+
+// Panel leaderboard global di hero hub.
+const lbMount = document.getElementById('hero-leaderboard');
+if (lbMount) createLeaderboard('all', { mount: lbMount });
 
 if (count) count.textContent = `${games.length} tersedia`;
 if (statGames) statGames.textContent = String(games.length);

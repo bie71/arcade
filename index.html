@@ -210,6 +210,25 @@
       }
 
       /* ---------- Tombol Ke Idebox ---------- */
+      .topnav {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      /* Slot login GIS / profil pemain di navbar (diisi oleh shared/auth.js). */
+      .auth-slot {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+      }
+
+      /* Panel leaderboard di hero hub. */
+      .hero-leaderboard {
+        margin-top: 26px;
+        max-width: 340px;
+      }
+
       .idebox-btn {
         position: relative;
         isolation: isolate;
@@ -1012,6 +1031,7 @@
               />
             </svg>
           </a>
+          <div class="auth-slot" id="auth-slot"></div>
         </nav>
       </header>
 
@@ -1092,6 +1112,8 @@
               <span>Rekor tersimpan</span>
             </div>
           </div>
+
+          <div class="hero-leaderboard" id="hero-leaderboard"></div>
         </div>
 
         <div class="hero-stage" aria-hidden="true"></div>
@@ -1107,7 +1129,7 @@
       </main>
 
       <footer class="foot">
-        <span>Rekor tersimpan lokal di browser</span>
+        <span>Rekor tersimpan di akun · mode tamu di browser</span>
         <span>
           <a href="https://www.idebox.my.id/" target="_blank" rel="noopener noreferrer">idebox.my.id</a>
           · Vite + Vanilla JS + Three.js
