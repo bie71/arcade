@@ -1559,9 +1559,9 @@ function startTurnClock() {
     renderTimer(left);
     if (left <= 0) {
       clearInterval(turnTick);
-      // Hanya bot yang di-auto saat waktu habis; giliran manusia tidak
-      // pernah dimainkan otomatis (biar tidak "dibantu" mesin).
-      if (currentPlayer().isBot) autoPlayTurn();
+      // Waktu habis → auto main (lempar/pilih pion). Selalu nunggu 30s dulu,
+      // tiap giliran AFK di-auto ulang.
+      autoPlayTurn();
     }
   }, 250);
 }
@@ -1898,8 +1898,6 @@ function setPanelHidden(hidden) {
   btnPanel.setAttribute('aria-pressed', String(!hidden));
 }
 btnPanel.addEventListener('click', () => setPanelHidden(!panelHidden));
-// Layar sempit: panel default tersembunyi (menutupi papan).
-if (window.matchMedia('(max-width: 900px)').matches) setPanelHidden(true);
 
 window.addEventListener('keydown', (event) => {
   if (event.code === 'Space' && state && phase === 'roll' && !currentPlayer().isBot) {

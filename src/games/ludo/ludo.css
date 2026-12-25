@@ -244,14 +244,20 @@ a {
 
 /* ---------- Sisi kanan ---------- */
 .ld-side {
+  /* Panel mengambang di sisi kanan, di atas papan (papan full-viewport),
+     biar nggak dorong/menutupi papan di tengah. */
+  position: fixed;
+  right: 14px;
+  top: 84px;
+  bottom: 14px;
+  z-index: 15;
   display: flex;
   flex-direction: column;
   gap: 14px;
   width: 280px;
 }
 
-/* Panel mengambang di kanan atas papan; bisa disembunyikan biar tidak
-   menutupi papan, terutama di layar sempit. */
+/* Bisa disembunyikan penuh kalau mau papan bersih. */
 .ld-app.ld-app--panel-hidden .ld-side {
   display: none;
 }
