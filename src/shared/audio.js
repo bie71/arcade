@@ -67,7 +67,18 @@ export function createAudio() {
   return {
     // Panggil dari user gesture (klik/tombol) supaya AudioContext boleh bunyi.
     unlock() {
-      getContext();
+      const ac = getContext();
+      if (ac && ac.state === 'suspended') {
+        ac.resume().catch(() => {});
+      }
+    },
+    // Dipanggil dari setiap pointerdown di dokumen: gestur pertama apa pun
+    // me-resume AudioContext (kebijakan autoplay browser).
+    resumeFromGesture() {
+      const ac = getContext();
+      if (ac && ac.state === 'suspended') {
+        ac.resume().catch(() => {});
+      }
     },
     start() {
       tone({ freq: 440, to: 880, duration: 0.14, volume: 0.05 });

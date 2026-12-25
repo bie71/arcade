@@ -81,6 +81,10 @@ const sfx = new Proxy(audio, {
     return typeof fn === 'function' && !muted ? fn.bind(target) : () => {};
   },
 });
+
+// Gestur apa pun (klik/tap/keydown) me-resume AudioContext.
+window.addEventListener('pointerdown', () => sfx.resumeFromGesture(), { capture: true });
+window.addEventListener('keydown', () => sfx.resumeFromGesture(), { capture: true });
 let mode = null; // 'bot' | 'pass' | 'mix'
 let seats = []; // { name, isBot } per baris seat
 let state = null;
@@ -341,8 +345,91 @@ function makeDiceTexture(value) {
   return tex;
 }
 
-function makeDustTexture() {
+// Background galaxy: nebula ungu-biru + bintang + bintang jatuh.
+function makeBgTexture() {
   const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 1024;
+  const g = c.getContext('2d');
+
+  // Dasar gradasi deep-space.
+  const grad = g.createLinearGradient(0, 0, 0, 1024);
+  grad.addColorStop(0, '#050716');
+  grad.addColorStop(0.5, '#0a0f2e');
+  grad.addColorStop(1, '#12082a');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 1024, 1024);
+
+  // Nebula: beberapa blob radial warna lembut.
+  const nebulae = [
+    [260, 300, 340, 'rgba(88, 60, 200, 0.20)'],
+    [720, 220, 300, 'rgba(40, 90, 220, 0.16)'],
+    [520, 640, 380, 'rgba(150, 50, 180, 0.12)'],
+    [140, 760, 260, 'rgba(30, 140, 200, 0.10)'],
+  ];
+  for (const [x, y, r, col] of nebulae) {
+    const rg = g.createRadialGradient(x, y, 0, x, y, r);
+    rg.addColorStop(0, col);
+    rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    g.fillStyle = rg;
+    g.fillRect(0, 0, 1024, 1024);
+  }
+
+  // Bintang: kecil, sedang, dan beberapa yang terang dengan kilau silang.
+  for (let i = 0; i < 320; i++) {
+    const x = Math.random() * 1024;
+    const y = Math.random() * 1024;
+    const r = Math.random() * 1.4 + 0.3;
+    const a = 0.3 + Math.random() * 0.6;
+    g.fillStyle = `rgba(200, 220, 255, ${a})`;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  }
+  // Bintang terang + cross flare.
+  for (let i = 0; i < 14; i++) {
+    const x = Math.random() * 1024;
+    const y = Math.random() * 700;
+    const r = 2 + Math.random() * 2.5;
+    const rg = g.createRadialGradient(x, y, 0, x, y, r * 4);
+    rg.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+    rg.addColorStop(0.3, 'rgba(180, 210, 255, 0.5)');
+    rg.addColorStop(1, 'rgba(180, 210, 255, 0)');
+    g.fillStyle = rg;
+    g.fillRect(x - r * 4, y - r * 4, r * 8, r * 8);
+    g.strokeStyle = 'rgba(220, 235, 255, 0.55)';
+    g.lineWidth = 0.8;
+    g.beginPath();
+    g.moveTo(x - r * 3.5, y);
+    g.lineTo(x + r * 3.5, y);
+    g.moveTo(x, y - r * 3.5);
+    g.lineTo(x, y + r * 3.5);
+    g.stroke();
+  }
+
+  // Bintang jatuh (garis tipis miring).
+  for (let i = 0; i < 5; i++) {
+    const x = Math.random() * 900;
+    const y = Math.random() * 400;
+    const len = 40 + Math.random() * 70;
+    const lg = g.createLinearGradient(x, y, x + len, y + len * 0.35);
+    lg.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    lg.addColorStop(0.7, 'rgba(200, 225, 255, 0.5)');
+    lg.addColorStop(1, 'rgba(255, 255, 255, 0.9)');
+    g.strokeStyle = lg;
+    g.lineWidth = 1.1;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + len, y + len * 0.35);
+    g.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeDustTexture() {  const c = document.createElement('canvas');
   c.width = 32;
   c.height = 32;
   const g = c.getContext('2d');
@@ -466,9 +553,10 @@ function buildBoardMesh() {
   const hh = 1.46 * CELL;
   const hy = 0.008;
   const triDefs = [
-    ['green', [-hh, hy, hh], [hh, hy, hh], [0, hy, 0]],
-    ['yellow', [-hh, hy, -hh], [-hh, hy, hh], [0, hy, 0]],
-    ['blue', [hh, hy, hh], [hh, hy, -hh], [0, hy, 0]],
+    // Home stretch tiap warna: green kiri (+X), yellow atas (+Z), blue kanan (-X), red bawah (-Z).
+    ['green', [hh, hy, -hh], [hh, hy, hh], [0, hy, 0]],
+    ['yellow', [-hh, hy, hh], [hh, hy, hh], [0, hy, 0]],
+    ['blue', [-hh, hy, -hh], [-hh, hy, hh], [0, hy, 0]],
     ['red', [hh, hy, -hh], [-hh, hy, -hh], [0, hy, 0]],
   ];
   const triPos = [];
@@ -551,17 +639,23 @@ function buildBoardMesh() {
 // Pion 3D: alas bulat + batang kerucut + bola kepala (tinggi ~0.3)
 // ============================================================
 function buildPawnGeometry() {
-  const base = new THREE.CylinderGeometry(0.165, 0.195, 0.045, 20).translate(0, 0.0225, 0);
-  const body = new THREE.CylinderGeometry(0.052, 0.118, 0.17, 20).translate(0, 0.13, 0);
-  const collar = new THREE.TorusGeometry(0.07, 0.018, 8, 20)
+  // Pion pion klasik: alas lebar → kaki gradual → kerah → leher → kepala.
+  const base = new THREE.CylinderGeometry(0.175, 0.21, 0.05, 24).translate(0, 0.025, 0);
+  const baseRing = new THREE.TorusGeometry(0.19, 0.014, 10, 28)
     .rotateX(Math.PI / 2)
-    .translate(0, 0.212, 0);
-  const head = new THREE.SphereGeometry(0.078, 18, 14).translate(0, 0.228, 0);
-  const merged = mergeGeometries([base, body, collar, head], false);
-  base.dispose();
-  body.dispose();
-  collar.dispose();
-  head.dispose();
+    .translate(0, 0.05, 0);
+  const lowerBody = new THREE.CylinderGeometry(0.085, 0.165, 0.1, 24).translate(0, 0.1, 0);
+  const upperBody = new THREE.CylinderGeometry(0.052, 0.088, 0.09, 24).translate(0, 0.195, 0);
+  const collar = new THREE.TorusGeometry(0.072, 0.02, 10, 24)
+    .rotateX(Math.PI / 2)
+    .translate(0, 0.243, 0);
+  const neck = new THREE.CylinderGeometry(0.03, 0.045, 0.035, 16).translate(0, 0.262, 0);
+  const head = new THREE.SphereGeometry(0.082, 20, 16).translate(0, 0.315, 0);
+  const merged = mergeGeometries(
+    [base, baseRing, lowerBody, upperBody, collar, neck, head],
+    false,
+  );
+  for (const g of [base, baseRing, lowerBody, upperBody, collar, neck, head]) g.dispose();
   return merged;
 }
 
@@ -575,8 +669,8 @@ function buildAttractPawns() {
     for (let k = 0; k < 4; k++) {
       const mat = new THREE.MeshStandardMaterial({
         color: PAWN_HEX[color],
-        roughness: 0.28,
-        metalness: 0.18,
+        roughness: 0.22,
+        metalness: 0.25,
         emissive: PAWN_HEX[color],
         emissiveIntensity: 0.08,
       });
@@ -617,8 +711,8 @@ function buildPawns() {
     player.pawns.forEach((_, k) => {
       const mat = new THREE.MeshStandardMaterial({
         color: PAWN_HEX[player.color],
-        roughness: 0.28,
-        metalness: 0.18,
+        roughness: 0.22,
+        metalness: 0.25,
         emissive: PAWN_HEX[player.color],
         emissiveIntensity: 0.06,
       });
@@ -759,8 +853,8 @@ function buildScene() {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   scene = new THREE.Scene();
-  scene.background = new THREE.Color('#090d16');
-  scene.fog = new THREE.Fog('#090d16', 24, 50);
+  scene.background = makeBgTexture();
+  scene.fog = new THREE.Fog('#0a0f2e', 26, 58);
 
   camera = new THREE.PerspectiveCamera(38, 1, 0.1, 120);
 
@@ -1397,7 +1491,7 @@ function startGame() {
   hoverKey = null;
   canvas.classList.remove('ld-hover-pawn');
 
-  state = createGame(seats);
+  state = createGame(seats.filter((s) => !s.off));
   pendingExtra = false;
   botRethrow = false;
   phase = 'roll';
@@ -1696,8 +1790,8 @@ function openSetup(chosenMode) {
     return;
   }
 
-  // pass & mix: atur tiap seat manusia atau bot.
-  seats = seatNames.map((n) => ({ name: n, isBot: mode === 'mix' ? true : false }));
+  // pass & mix: atur tiap seat manusia / bot / off (tidak ikut).
+  seats = seatNames.map((n) => ({ name: n, isBot: mode === 'mix', off: false }));
   renderSeats();
   introEl.hidden = true;
   setupEl.hidden = false;
@@ -1707,23 +1801,30 @@ function renderSeats() {
   seatList.replaceChildren(
     ...seats.map((seat, i) => {
       const row = document.createElement('div');
-      row.className = 'ld-seat';
+      row.className = 'ld-seat' + (seat.off ? ' ld-seat--off' : '');
       const dot = document.createElement('span');
       dot.className = 'ld-seat__dot';
       dot.style.background = `var(--ld-${COLORS[i]})`;
       const name = document.createElement('span');
       name.className = 'ld-seat__name';
-      name.textContent = seat.isBot ? `Bot ${seat.name}` : seat.name;
+      name.textContent = seat.off ? `${seat.name} (tidak ikut)` : seat.isBot ? `Bot ${seat.name}` : seat.name;
       const toggle = document.createElement('button');
       toggle.type = 'button';
-      toggle.className = 'ld-seat__toggle' + (seat.isBot ? ' ld-seat__toggle--on' : '');
-      toggle.textContent = seat.isBot ? 'Bot' : 'Manusia';
-      const humanCount = seats.filter((s) => !s.isBot).length;
-      // Minimal 1 manusia di mode pass, minimal 1 pemain aktif di mode mix.
-      toggle.disabled =
-        mode === 'pass' ? !seat.isBot && humanCount <= 1 : seat.isBot && humanCount <= 0;
+      toggle.className =
+        'ld-seat__toggle' + (seat.off ? '' : seat.isBot ? ' ld-seat__toggle--on' : '');
+      toggle.textContent = seat.off ? 'Off' : seat.isBot ? 'Bot' : 'Manusia';
+      // Siklus: Manusia → Bot → Off → Manusia. Wajib ada minimal 1 pemain aktif.
+      const activeCount = seats.filter((s) => !s.off).length;
       toggle.addEventListener('click', () => {
-        seat.isBot = !seat.isBot;
+        if (seat.off) {
+          seat.off = false;
+          seat.isBot = false;
+        } else if (seat.isBot) {
+          if (activeCount <= 1) return; // minimal 1 pemain
+          seat.off = true;
+        } else {
+          seat.isBot = true;
+        }
         renderSeats();
       });
       row.append(dot, name, toggle);

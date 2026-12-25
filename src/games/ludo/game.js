@@ -34,8 +34,9 @@ export const RING = [
   [7, 0], [6, 0],
 ];
 
-// Sel start tiap warna (indeks di RING) — urutan giliran merah→hijau→kuning→biru.
-export const START_INDEX = { red: 0, green: 13, yellow: 26, blue: 39 };
+// Sel start tiap warna (indeks di RING) — start harus nempel basis warnanya.
+// Urutan ring searah jarum jam: green→yellow→blue→red (0, 13, 26, 39).
+export const START_INDEX = { green: 0, yellow: 13, blue: 26, red: 39 };
 
 // Sel aman: 4 sel start + 4 sel berbintang (start + 8).
 export const SAFE_CELLS = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
@@ -44,11 +45,14 @@ export const SAFE_CELLS = new Set([0, 8, 13, 21, 26, 34, 39, 47]);
 export const HOME_ENTRY = { red: 50, green: 11, yellow: 24, blue: 37 };
 
 // 5 sel home stretch tiap warna (dari dekat tepi ke tengah).
+// Arah masuk home harus nyambung sama pintu keluar (home entry) tiap warna:
+// green keluar di [7,0] (kiri) → home kiri; yellow [0,7] (atas) → home atas;
+// blue [7,14] (kanan) → home kanan; red [14,7] (bawah) → home bawah.
 export const HOME_COL = {
-  red: [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5]],
-  green: [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7]],
-  yellow: [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9]],
-  blue: [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7]],
+  green: [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5]],
+  yellow: [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7]],
+  blue: [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9]],
+  red: [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7]],
 };
 
 // 4 slot nest di tiap basis sudut.

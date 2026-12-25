@@ -206,7 +206,7 @@ a {
 
 .ld-board {
   position: relative;
-  width: min(82vmin, 860px);
+  width: min(94vmin, 1040px);
   aspect-ratio: 1;
   border-radius: 20px;
   overflow: hidden;
@@ -494,6 +494,14 @@ a {
   padding: 10px 14px;
 }
 
+.ld-seat--off {
+  opacity: 0.45;
+}
+
+.ld-seat--off .ld-seat__dot {
+  filter: grayscale(1);
+}
+
 .ld-seat__dot {
   width: 14px;
   height: 14px;
@@ -575,7 +583,7 @@ a {
   }
 
   .ld-board {
-    width: min(94vmin, 760px);
+    width: min(94vmin, 900px);
   }
 
   .ld-side {

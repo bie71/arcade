@@ -13,7 +13,7 @@ assert.equal(new Set(RING.map((c) => c.join())).size, 52);
 for (const c of COLORS) assert.ok(SAFE_CELLS.has(START_INDEX[c]));
 assert.deepEqual(
   COLORS.map((c) => RING[START_INDEX[c]].join()),
-  ['6,1', '1,8', '8,13', '13,6'],
+  ['13,6', '6,1', '1,8', '8,13'],
 );
 
 // keluar nest hanya dengan 6
