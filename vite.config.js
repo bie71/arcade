@@ -11,7 +11,6 @@ export default defineConfig({
         berlayar: page('./src/games/berlayar/index.html'),
         galaxy: page('./src/games/galaxy/index.html'),
         melayang: page('./src/games/melayang/index.html'),
-        racing: page('./src/games/racing/index.html'),
         ludo: page('./src/games/ludo/index.html'),
       },
     },

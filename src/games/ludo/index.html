@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#10251c" />
+    <meta name="theme-color" content="#090d16" />
     <meta
       name="description"
       content="Ludo klasik 2-4 pemain: keluar dari nest dengan dadu 6, capai sel aman, dan lawan bisa kamu kembali ke nest."
@@ -20,6 +20,14 @@
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./ludo.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+        }
+      }
+    </script>
   </head>
   <body>
     <div id="app" class="ld-app">
@@ -41,7 +49,10 @@
 
       <main class="ld-main">
         <div class="ld-board-wrap">
-          <div id="board" class="ld-board" aria-label="Papan Ludo"></div>
+          <div id="board" class="ld-board">
+            <canvas id="ludo-canvas" aria-label="Papan Ludo 3D interaktif"></canvas>
+          </div>
+          <p class="ld-board-hint">Seret untuk putar papan · Klik pion untuk melangkah</p>
         </div>
 
         <aside class="ld-side">

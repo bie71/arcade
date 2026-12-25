@@ -27,16 +27,6 @@ const games = [
     href: '/src/games/galaxy/index.html',
   },
   {
-    id: 'racing',
-    title: 'Balapan Kota',
-    tag: 'Balap · 3D',
-    description:
-      'Balapan 3 putaran melintasi kota malam: kalahkan 3 mobil lawan, lewati checkpoint, dan catat lap tercepat untuk memecah rekor.',
-    controls: 'A D · W S',
-    accent: '#ffb15c',
-    href: '/src/games/racing/index.html',
-  },
-  {
     id: 'melayang',
     title: 'Melayang',
     tag: 'Terbang · 3D',

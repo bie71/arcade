@@ -10,6 +10,7 @@ const ACCENTS = {
   berlayar: '#e6b45f',
   galaxy: '#ffb15c',
   melayang: '#86d8ff',
+  ludo: '#58cf8a',
 };
 
 const damp = (current, target, lambda, dt) => current + (target - current) * (1 - Math.exp(-lambda * dt));
@@ -341,10 +342,278 @@ function drawMelayang(ctx, w, h, t) {
   drawScanlines(ctx, w, h);
 }
 
+// Koordinat ring lintasan utama Ludo (52 sel) untuk animasi pion di layar CRT.
+const LUDO_RING = (() => {
+  const cells = [];
+  for (let c = 1; c <= 5; c++) cells.push([6, c]);
+  for (let r = 5; r >= 0; r--) cells.push([r, 6]);
+  cells.push([0, 7], [0, 8]);
+  for (let r = 1; r <= 5; r++) cells.push([r, 8]);
+  for (let c = 9; c <= 14; c++) cells.push([6, c]);
+  cells.push([7, 14], [8, 14]);
+  for (let c = 13; c >= 9; c--) cells.push([8, c]);
+  for (let r = 9; r <= 14; r++) cells.push([r, 8]);
+  cells.push([14, 7], [14, 6]);
+  for (let r = 13; r >= 9; r--) cells.push([r, 6]);
+  for (let c = 5; c >= 0; c--) cells.push([8, c]);
+  cells.push([7, 0], [6, 0]);
+  return cells;
+})();
+
+function drawLudo(ctx, w, h, t) {
+  const bg = ctx.createRadialGradient(w * 0.36, h * 0.45, 12, w * 0.36, h * 0.45, w * 0.78);
+  bg.addColorStop(0, '#14261f');
+  bg.addColorStop(0.55, '#091313');
+  bg.addColorStop(1, '#04070c');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  const palette = {
+    red: '#ff6b5e',
+    green: '#58cf8a',
+    yellow: '#ffd75e',
+    blue: '#5aa9ff',
+  };
+  const order = ['red', 'green', 'yellow', 'blue'];
+  const size = 232;
+  const bx = 18;
+  const by = (h - size) / 2;
+  const cell = size / 15;
+
+  const rr = (x, y, ww, hh, rad) => {
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + ww, y, x + ww, y + hh, rad);
+    ctx.arcTo(x + ww, y + hh, x, y + hh, rad);
+    ctx.arcTo(x, y + hh, x, y, rad);
+    ctx.arcTo(x, y, x + ww, y, rad);
+    ctx.closePath();
+  };
+
+  // Papan dasar krem gelap dengan bingkai hijau lembut.
+  ctx.save();
+  ctx.shadowColor = 'rgba(88, 207, 138, 0.35)';
+  ctx.shadowBlur = 18;
+  ctx.fillStyle = '#e9e2cf';
+  rr(bx, by, size, size, 8);
+  ctx.fill();
+  ctx.restore();
+
+  const cellX = (c) => bx + c * cell;
+  const cellY = (r) => by + r * cell;
+  const cellCenter = (r, c) => ({ x: cellX(c) + cell / 2, y: cellY(r) + cell / 2 });
+
+  // Empat basis sudut: hijau kiri-atas, kuning kanan-atas, merah kiri-bawah, biru kanan-bawah.
+  const bases = [
+    { r: 0, c: 0, color: palette.green },
+    { r: 0, c: 9, color: palette.yellow },
+    { r: 9, c: 0, color: palette.red },
+    { r: 9, c: 9, color: palette.blue },
+  ];
+  for (const base of bases) {
+    ctx.fillStyle = base.color;
+    ctx.fillRect(cellX(base.c), cellY(base.r), cell * 6, cell * 6);
+    ctx.fillStyle = '#f5efdf';
+    rr(cellX(base.c + 1), cellY(base.r + 1), cell * 4, cell * 4, 5);
+    ctx.fill();
+    ctx.fillStyle = base.color;
+    for (const [dr, dc] of [[1, 1], [1, 4], [4, 1], [4, 4]]) {
+      const p = cellCenter(base.r + dr, base.c + dc);
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, cell * 0.36, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // Jalur home stretch berwarna menuju tengah papan.
+  const homes = {
+    red: [[7, 1], [7, 2], [7, 3], [7, 4], [7, 5]],
+    green: [[1, 7], [2, 7], [3, 7], [4, 7], [5, 7]],
+    yellow: [[7, 13], [7, 12], [7, 11], [7, 10], [7, 9]],
+    blue: [[13, 7], [12, 7], [11, 7], [10, 7], [9, 7]],
+  };
+  for (const color of order) {
+    ctx.fillStyle = palette[color];
+    for (const [r, c] of homes[color]) {
+      ctx.fillRect(cellX(c) + 0.5, cellY(r) + 0.5, cell - 1, cell - 1);
+    }
+  }
+
+  // Sel start berwarna dan bintang kecil di sel aman.
+  for (const [r, c, color] of [
+    [6, 1, palette.red],
+    [1, 8, palette.green],
+    [8, 13, palette.yellow],
+    [13, 6, palette.blue],
+  ]) {
+    ctx.fillStyle = color;
+    ctx.fillRect(cellX(c) + 0.5, cellY(r) + 0.5, cell - 1, cell - 1);
+  }
+  ctx.fillStyle = 'rgba(22, 34, 32, 0.55)';
+  for (const [r, c] of [[2, 6], [6, 12], [12, 8], [8, 2], [0, 6], [6, 0], [14, 8], [8, 14]]) {
+    const p = cellCenter(r, c);
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 1.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Segitiga home di tengah papan.
+  const cx = bx + size / 2;
+  const cy = by + size / 2;
+  const half = cell * 1.5;
+  const tri = (color, points) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(points[0], points[1]);
+    ctx.lineTo(points[2], points[3]);
+    ctx.lineTo(cx, cy);
+    ctx.closePath();
+    ctx.fill();
+  };
+  tri(palette.green, [cx - half, cy - half, cx + half, cy - half]);
+  tri(palette.yellow, [cx + half, cy - half, cx + half, cy + half]);
+  tri(palette.blue, [cx - half, cy + half, cx + half, cy + half]);
+  tri(palette.red, [cx - half, cy - half, cx - half, cy + half]);
+  ctx.fillStyle = '#f5efdf';
+  ctx.beginPath();
+  ctx.arc(cx, cy, 2.6, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Garis grid 15x15 tipis di atas semua sel.
+  ctx.strokeStyle = 'rgba(10, 20, 20, 0.2)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 15; i++) {
+    const x = bx + i * cell;
+    const y = by + i * cell;
+    ctx.beginPath();
+    ctx.moveTo(x, by);
+    ctx.lineTo(x, by + size);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(bx, y);
+    ctx.lineTo(bx + size, y);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(88, 207, 138, 0.5)';
+  ctx.lineWidth = 1.5;
+  rr(bx, by, size, size, 8);
+  ctx.stroke();
+
+  // Empat pion dot berputar mengelilingi ring sesuai waktu.
+  for (let i = 0; i < 4; i++) {
+    const color = palette[order[i]];
+    const raw = (t * 2.25 + i * 13) % 52;
+    const idx = Math.floor(raw);
+    const frac = raw - idx;
+    const a = LUDO_RING[idx];
+    const b = LUDO_RING[(idx + 1) % 52];
+    const pr = a[0] + (b[0] - a[0]) * frac;
+    const pc = a[1] + (b[1] - a[1]) * frac;
+    const px = bx + (pc + 0.5) * cell;
+    const py = by + (pr + 0.5) * cell;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 4 + i * 1.7);
+
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
+    ctx.beginPath();
+    ctx.ellipse(px + 1.2, py + 2, 5.4, 3.2, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.globalAlpha = 0.28 + pulse * 0.25;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(px, py, 5 + pulse * 3.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(px, py, 4.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#f7f2e6';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+  }
+
+  // Panel kanan: judul, dadu berubah angka, dan indikator giliran.
+  const panelX = bx + size + (w - bx - size) / 2;
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#eef7ff';
+  ctx.font = '600 16px "JetBrains Mono", monospace';
+  ctx.fillText('LUDO', panelX, 46);
+  ctx.fillStyle = '#58cf8a';
+  ctx.font = '500 9px "JetBrains Mono", monospace';
+  ctx.fillText('4 PEMAIN', panelX, 62);
+
+  const face = 1 + (Math.floor(t * 2.4) % 6);
+  const spinPhase = (t * 2.4) % 1;
+  const diceSize = 54;
+  const dx = panelX;
+  const dy = 124 - Math.sin(spinPhase * Math.PI) * 5;
+  const pips = {
+    1: [4],
+    2: [0, 8],
+    3: [0, 4, 8],
+    4: [0, 2, 6, 8],
+    5: [0, 2, 4, 6, 8],
+    6: [0, 2, 3, 5, 6, 8],
+  };
+  ctx.save();
+  ctx.translate(dx, dy);
+  ctx.rotate(Math.sin(t * 4.8) * 0.09);
+  ctx.shadowColor = 'rgba(88, 207, 138, 0.45)';
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = '#f5efdf';
+  rr(-diceSize / 2, -diceSize / 2, diceSize, diceSize, 10);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(9, 13, 22, 0.25)';
+  ctx.lineWidth = 1.5;
+  rr(-diceSize / 2, -diceSize / 2, diceSize, diceSize, 10);
+  ctx.stroke();
+  ctx.fillStyle = '#16241f';
+  const step = diceSize * 0.27;
+  for (const slot of pips[face]) {
+    const gx = (slot % 3) - 1;
+    const gy = Math.floor(slot / 3) - 1;
+    ctx.beginPath();
+    ctx.arc(gx * step, gy * step, 4.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.restore();
+
+  const turnIdx = Math.floor(t * 1.3) % 4;
+  const turnColor = palette[order[turnIdx]];
+  for (let i = 0; i < 4; i++) {
+    const active = i === turnIdx;
+    const x = panelX + (i - 1.5) * 19;
+    ctx.globalAlpha = active ? 1 : 0.5;
+    ctx.fillStyle = palette[order[i]];
+    ctx.beginPath();
+    ctx.arc(x, 188, active ? 6.4 : 4.6, 0, Math.PI * 2);
+    ctx.fill();
+    if (active) {
+      ctx.strokeStyle = '#f5efdf';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = turnColor;
+  ctx.font = '600 10px "JetBrains Mono", monospace';
+  ctx.fillText(`${order[turnIdx].toUpperCase()} JALAN`, panelX, 214);
+  ctx.fillStyle = 'rgba(238, 247, 255, 0.55)';
+  ctx.font = '500 8px "JetBrains Mono", monospace';
+  ctx.fillText('SPASI = DADU', panelX, 238);
+  ctx.textAlign = 'left';
+
+  drawScanlines(ctx, w, h);
+}
+
 const SCREEN_DRAWERS = {
   berlayar: drawBerlayar,
   galaxy: drawGalaxy,
   melayang: drawMelayang,
+  ludo: drawLudo,
 };
 
 /* ------------------------------------------------------------------ */
@@ -928,7 +1197,7 @@ export function initHubScene({ canvas, shell, games, reducedMotion = false }) {
     melayang: { x: 2.15, z: -0.38, rotY: -0.17 },
   };
   const count = games.length;
-  const spacing = count <= 3 ? 2.15 : Math.max(1.5, 6.0 / (count - 1));
+  const spacing = count <= 3 ? 2.15 : Math.max(1.55, 5.85 / (count - 1));
   const mid = (count - 1) / 2;
   const xMax = Math.max(mid * spacing, 0.001);
   const autoPos = (i) => {
@@ -936,13 +1205,14 @@ export function initHubScene({ canvas, shell, games, reducedMotion = false }) {
     const t = Math.abs(x) / xMax;
     return { x, z: 0.16 - t * 0.54, rotY: -(x / xMax) * 0.17 };
   };
+  const useLayout = count <= 3;
   const defs = games.map((g, i) => ({
     id: g.id,
     title: g.title,
     accent: ACCENTS[g.id] || g.accent || '#35f2ff',
     marqueeSub: g.tag ? `${g.tag.toUpperCase()} · INSERT COIN` : 'INSERT COIN',
     href: g.href,
-    ...(layout[g.id] || autoPos(i)),
+    ...((useLayout && layout[g.id]) || autoPos(i)),
   }));
 
   const cabinets = defs.map((def, i) => createCabinet(def, i, shared));
@@ -1163,8 +1433,8 @@ export function initHubScene({ canvas, shell, games, reducedMotion = false }) {
       targetBase.set(0, 4.2, 0);
     } else {
       camera.fov = 35;
-      camBase.set(-2.05, 2.4, 9.6);
-      targetBase.set(-2.05, 2.0, 0);
+      camBase.set(0, 2.5, 10.2);
+      targetBase.set(0, 2.0, 0);
     }
     sign.visible = !portrait;
     camera.updateProjectionMatrix();
