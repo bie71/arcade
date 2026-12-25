@@ -84,33 +84,40 @@ export function createAudio() {
       tone({ freq: 440, to: 880, duration: 0.14, volume: 0.09 });
       tone({ freq: 660, to: 1320, duration: 0.18, volume: 0.09, delay: 0.09 });
     },
-    // Suara dadu: derakan (rattle) saat menggeluling + knock saat berhenti.
+    // Suara dadu: dadu kayu dilempar ke meja kayu — rattle derak
+    // (noise burst pendek-pendek, pitch acak) makin lama makin jarang,
+    // persis dinamika dadu mantul yang melambat.
     diceRoll(duration = 0.6) {
-      // 6 derakan pendek sepanjang animasi geluling.
-      for (let i = 0; i < 6; i++) {
+      // Pola interval mantul: makin akhir makin jarang (geometri pantulan).
+      const hits = [0.05, 0.14, 0.26, 0.42, 0.62, 0.85]; // fraksi dari duration
+      hits.forEach((frac, i) => {
+        const at = duration * frac;
+        const decay = 1 - i / hits.length;
+        // Slap kayu: noise burst pendek, lowpass kencang biar "tok" bukan "sss".
         noise({
-          duration: 0.06,
-          volume: 0.12,
-          delay: (duration / 6) * i,
-          from: 1500 + Math.random() * 800,
-          to: 700,
-          q: 1.4,
+          duration: 0.045 + Math.random() * 0.02,
+          volume: 0.16 + decay * 0.1,
+          delay: at,
+          from: 900 + Math.random() * 700,
+          to: 250,
+          q: 0.7,
         });
+        // Badan dadu mantul: thud rendah.
         tone({
-          freq: 200 + Math.random() * 120,
-          to: 120,
-          duration: 0.05,
-          type: 'square',
-          volume: 0.05,
-          delay: (duration / 6) * i + 0.02,
+          freq: 160 + Math.random() * 80,
+          to: 70,
+          duration: 0.06,
+          type: 'triangle',
+          volume: 0.18 + decay * 0.1,
+          delay: at + 0.005,
         });
-      }
+      });
     },
     diceLand() {
-      // Knock ganda saat dadu berhenti.
-      tone({ freq: 180, to: 90, duration: 0.08, type: 'square', volume: 0.16 });
-      noise({ duration: 0.1, volume: 0.14, from: 1200, to: 300, q: 0.9, delay: 0.01 });
-      tone({ freq: 140, to: 70, duration: 0.1, type: 'square', volume: 0.12, delay: 0.09 });
+      // Knock akhir: dadu berhenti — thud berat + sedikit geser.
+      noise({ duration: 0.09, volume: 0.2, from: 800, to: 200, q: 0.6 });
+      tone({ freq: 120, to: 55, duration: 0.11, type: 'triangle', volume: 0.26 });
+      noise({ duration: 0.12, volume: 0.08, from: 500, to: 150, q: 0.5, delay: 0.07 });
     },
     point() {
       tone({ freq: 880, to: 1175, duration: 0.07, type: 'triangle', volume: 0.07 });
