@@ -1618,6 +1618,7 @@ function doRoll() {
   const value = rollDice();
   const myId = runId;
   diceBtn.classList.add('ld-dice--rolling');
+  sfx.diceRoll(0.6);
 
   // Animasi HUD: angka berganti-ganti sebelum hasil akhir muncul.
   let ticks = 0;
@@ -1645,6 +1646,7 @@ function doRoll() {
       stopDiceShuffle();
       diceFace.textContent = String(value);
       if (state) state.dice = value;
+      sfx.diceLand();
       afterRoll();
     })
     .catch((err) => {
@@ -1653,6 +1655,7 @@ function doRoll() {
       stopDiceShuffle();
       diceFace.textContent = String(value);
       if (state) state.dice = value;
+      sfx.diceLand();
       if (myId === runId) afterRoll();
     });
 }
