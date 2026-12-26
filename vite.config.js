@@ -12,6 +12,7 @@ export default defineConfig({
         galaxy: page('./src/games/galaxy/index.html'),
         melayang: page('./src/games/melayang/index.html'),
         ludo: page('./src/games/ludo/index.html'),
+        gurun: page('./src/games/gurun/index.html'),
       },
     },
   },

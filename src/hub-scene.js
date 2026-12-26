@@ -11,6 +11,7 @@ const ACCENTS = {
   galaxy: '#ffb15c',
   melayang: '#86d8ff',
   ludo: '#58cf8a',
+  gurun: '#e8945a',
 };
 
 const damp = (current, target, lambda, dt) => current + (target - current) * (1 - Math.exp(-lambda * dt));
@@ -609,11 +610,101 @@ function drawLudo(ctx, w, h, t) {
   drawScanlines(ctx, w, h);
 }
 
+// Gurun: dune senja, matahari rendah, sandboard turun.
+function drawGurun(ctx, w, h, t) {
+  const horizon = h * 0.62;
+  const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+  sky.addColorStop(0, '#4a3c60');
+  sky.addColorStop(0.42, '#c86a44');
+  sky.addColorStop(0.78, '#f0a060');
+  sky.addColorStop(1, '#ffdfb0');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+
+  const sunX = w * 0.66;
+  const sunY = horizon - 22 + Math.sin(t * 0.3) * 2;
+  const sg = ctx.createRadialGradient(sunX, sunY, 3, sunX, sunY, 58);
+  sg.addColorStop(0, 'rgba(255, 244, 214, 1)');
+  sg.addColorStop(0.28, 'rgba(255, 223, 176, 0.85)');
+  sg.addColorStop(1, 'rgba(255, 160, 96, 0)');
+  ctx.fillStyle = sg;
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, 58, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#fff3d6';
+  ctx.beginPath();
+  ctx.arc(sunX, sunY, 12, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Dune berlapis, bergeser pelan (efek melaju).
+  const dunes = (base, amp, color, speed, phase) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(0, h);
+    for (let x = 0; x <= w; x += 8) {
+      const y =
+        base -
+        Math.sin((x + t * speed) * 0.016 + phase) * amp -
+        Math.sin((x + t * speed) * 0.041 + phase * 1.7) * amp * 0.35;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(w, h);
+    ctx.closePath();
+    ctx.fill();
+  };
+  dunes(horizon + 8, 20, '#d4935c', 10, 0.7);
+  dunes(horizon + 34, 26, '#b57848', 22, 2.1);
+  dunes(horizon + 66, 30, '#8a5436', 40, 4.2);
+
+  // Jalur sandboard: garis lengkung turun.
+  ctx.strokeStyle = 'rgba(255, 233, 196, 0.5)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  const boardY = horizon + 96;
+  for (let x = 0; x <= w; x += 6) {
+    const y = boardY - Math.sin((x + t * 60) * 0.02) * 10;
+    if (x === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  // Sandboard + pemain kecil.
+  const bx = w * 0.5 + Math.sin(t * 1.4) * 30;
+  const by = boardY - Math.sin((bx + t * 60) * 0.02) * 10 - 4;
+  ctx.save();
+  ctx.translate(bx, by);
+  ctx.rotate(Math.sin(t * 2.6) * 0.16);
+  ctx.fillStyle = '#3a2418';
+  rr(-16, -3, 32, 6, 3);
+  ctx.fill();
+  ctx.fillStyle = '#e8945a';
+  rr(-11, -10, 22, 8, 4);
+  ctx.fill();
+  ctx.fillStyle = '#2e1a10';
+  ctx.beginPath();
+  ctx.arc(0, -16, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // Debu di belakang papan.
+  ctx.fillStyle = 'rgba(232, 196, 138, 0.4)';
+  for (let i = 0; i < 5; i++) {
+    const px = bx - 18 - i * 8 + Math.sin(t * 5 + i) * 3;
+    const py = by + 4 + Math.sin(t * 4.4 + i * 1.3) * 3;
+    ctx.beginPath();
+    ctx.arc(px, py, 2.4 - i * 0.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  drawScanlines(ctx, w, h);
+}
+
 const SCREEN_DRAWERS = {
   berlayar: drawBerlayar,
   galaxy: drawGalaxy,
   melayang: drawMelayang,
   ludo: drawLudo,
+  gurun: drawGurun,
 };
 export { SCREEN_DRAWERS };
 

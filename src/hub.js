@@ -47,6 +47,16 @@ const games = [
     accent: '#58cf8a',
     href: '/src/games/ludo/index.html',
   },
+  {
+    id: 'gurun',
+    title: 'Gurun',
+    tag: 'Sandboard · 3D',
+    description:
+      'Sandboard menuruni dune di bawah matahari senja: condongkan badan kiri-kanan untuk menikung, lompat di atas batu, dan kejar kecepatan tertinggi.',
+    controls: 'A D · Spasi lompat',
+    accent: '#e8945a',
+    href: '/src/games/gurun/index.html',
+  },
 ];
 
 const placeholderCount = 0;
