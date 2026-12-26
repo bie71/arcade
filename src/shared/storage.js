@@ -96,3 +96,13 @@ export async function getLeaderboard(gameId, limit = 10) {
     return [];
   }
 }
+
+// --- Leaderboard gabungan antar-game (total skor terbaik per pemain) ---
+export async function getAllLeaderboard(limit = 10) {
+  try {
+    const data = await api(`/v1/arcade/leaderboard/all?limit=${limit}`);
+    return Array.isArray(data.entries) ? data.entries : [];
+  } catch {
+    return [];
+  }
+}
