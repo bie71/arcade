@@ -114,6 +114,11 @@ const count = document.getElementById('count');
 const statGames = document.getElementById('stat-games');
 
 // Login Google (GIS) di navbar; kartu & rekor dirender ulang saat user berganti.
+// Panel leaderboard global di hero hub. Dirender ulang saat user berganti
+// (skor server baru terlihat setelah login / submit skor).
+const lbMount = document.getElementById('hero-leaderboard');
+const heroLb = lbMount ? createLeaderboard('all', { mount: lbMount }) : null;
+
 initAuth({ onUser: () => {
   if (grid) {
     grid.innerHTML = [
@@ -121,11 +126,8 @@ initAuth({ onUser: () => {
       ...Array.from({ length: placeholderCount }, (_, i) => placeholderCard(games.length + i)),
     ].join('');
   }
+  heroLb?.refresh();
 } });
-
-// Panel leaderboard global di hero hub.
-const lbMount = document.getElementById('hero-leaderboard');
-if (lbMount) createLeaderboard('all', { mount: lbMount });
 
 if (count) count.textContent = `${games.length} tersedia`;
 if (statGames) statGames.textContent = String(games.length);

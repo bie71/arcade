@@ -1145,6 +1145,11 @@ a {
   color: #6b7c80;
 }
 
+.ml-over__leaderboard {
+  margin-bottom: 18px;
+  text-align: left;
+}
+
 .ml-over__actions {
   display: flex;
   flex-wrap: wrap;

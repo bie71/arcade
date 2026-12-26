@@ -867,6 +867,11 @@ body {
   gap: 14px 18px;
 }
 
+.bl-intro__leaderboard {
+  margin-top: 18px;
+  text-align: left;
+}
+
 .bl-btn-start {
   display: inline-flex;
   align-items: center;

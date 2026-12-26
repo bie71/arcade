@@ -142,6 +142,9 @@ function renderUser(container, onUser) {
 }
 
 // Dipakai storage.js & leaderboard: null kalau belum login.
+// Halaman game tidak menjalankan initAuth (tidak ada #auth-slot), jadi
+// muat sesi dari localStorage saat token diminta dan belum ada.
 export function getToken() {
+  if (!token) loadSession();
   return token;
 }

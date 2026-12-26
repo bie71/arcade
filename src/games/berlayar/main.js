@@ -15,6 +15,7 @@ import { createTextures } from './textures.js';
 import { createSky, HAZE_GLSL } from './sky.js';
 import { createShip, createIslands } from './ship.js';
 import { saveHighScore } from '../../shared/storage.js';
+import { createLeaderboard } from '../../shared/leaderboard.js';
 
 // ============================================================
 // Konstanta & utilitas
@@ -63,6 +64,9 @@ const loaderEl = document.getElementById('loader');
 const loaderLabel = loaderEl.querySelector('.bl-loader__label');
 const ui = document.getElementById('app');
 const introEl = document.getElementById('intro');
+
+// Leaderboard global di layar pembuka + refresh saat rekor baru tercatat.
+const blLb = createLeaderboard('berlayar', { mount: document.getElementById('bl-leaderboard') });
 const btnStart = document.getElementById('btn-start');
 const btnCamera = document.getElementById('btn-camera');
 const cameraLabel = document.getElementById('camera-label');
@@ -1013,7 +1017,7 @@ function frame(now) {
     if (sim.distance >= nextRecordAt) {
       const rec = Math.floor(sim.distance);
       if (rec > 0) {
-        saveHighScore('berlayar', rec);
+        saveHighScore('berlayar', rec).then(() => blLb?.refresh()).catch(() => {});
         nextRecordAt = rec + 100;
       } else {
         nextRecordAt = 100;
@@ -1102,5 +1106,7 @@ try {
 
 // Simpan rekor terakhir saat halaman ditutup
 window.addEventListener('pagehide', () => {
-  if (sim && started && sim.distance > 0) saveHighScore('berlayar', Math.floor(sim.distance));
+  if (sim && started && sim.distance > 0) {
+    saveHighScore('berlayar', Math.floor(sim.distance)).then(() => blLb?.refresh()).catch(() => {});
+  }
 });

@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getHighScore, saveHighScore } from '../../shared/storage.js';
+import { createLeaderboard } from '../../shared/leaderboard.js';
 import { createAudio } from '../../shared/audio.js';
 import {
   COLORS,
@@ -29,6 +30,9 @@ import {
 const boardEl = document.getElementById('board');
 const canvas = document.getElementById('ludo-canvas');
 const playersEl = document.getElementById('players');
+
+// Leaderboard global di panel samping.
+const ludoLb = createLeaderboard('ludo', { mount: document.getElementById('ld-leaderboard') });
 const logEl = document.getElementById('log');
 const diceBtn = document.getElementById('btn-dice');
 const diceFace = document.getElementById('dice-face');
@@ -1785,6 +1789,7 @@ function finishGame() {
   if (humanWon) {
     saveHighScore('ludo', score).then(({ isNewBest }) => {
       if (isNewBest) addLog(`Rekor baru: <b>${score}</b>!`);
+      ludoLb?.refresh();
     });
   }
 }

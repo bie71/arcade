@@ -8,6 +8,7 @@ import { createField } from './field.js';
 import { createFlight, resetFlight, stepFlight, createGliderModel, FLIGHT } from './glider.js';
 import { clamp } from './noise.js';
 import { getHighScore, saveHighScore } from '../../shared/storage.js';
+import { createLeaderboard } from '../../shared/leaderboard.js';
 import { createAudio } from '../../shared/audio.js';
 
 // ============================================================
@@ -322,7 +323,15 @@ function showGameOver() {
   overEl.hidden = false;
   updateHud();
   play('gameOver');
+  refreshLeaderboard();
   btnAgain.focus({ preventScroll: true });
+}
+
+// Leaderboard di panel game over — refresh setelah skor tersimpan.
+const lbMount = document.getElementById('over-leaderboard');
+const overLb = lbMount ? createLeaderboard(GAME_ID, { mount: lbMount }) : null;
+function refreshLeaderboard() {
+  overLb?.refresh();
 }
 
 function handleRingEvents(events) {

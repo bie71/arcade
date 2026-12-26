@@ -1,4 +1,5 @@
 // Panel leaderboard: top 10 skor per game, dipakai di hub & tiap game.
+import './ui.css';
 import { getLeaderboard, getAllLeaderboard } from './storage.js';
 
 export function createLeaderboard(gameId, { mount } = {}) {
