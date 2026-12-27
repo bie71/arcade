@@ -1421,6 +1421,7 @@ function renderSeats() {
 // jalankan game lokal yang sama; giliran remote masuk lewat event polling.
 function startOnline() {
   introEl.hidden = true;
+  setupEl.hidden = true;
   overEl.hidden = true;
   setHint('Mencari lawan…');
   online = { mySeat: null, handled: new Set() };
@@ -1517,6 +1518,7 @@ function resetDiceMesh() {
 
 function startGame() {
   introEl.hidden = true;
+  setupEl.hidden = true;
   overEl.hidden = true;
   clearTimeout(botTimer);
   stopDiceShuffle();
