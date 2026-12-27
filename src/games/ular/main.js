@@ -773,12 +773,28 @@ function buildPawnGeometry() {
     .translate(0, 0.243, 0);
   const neck = new THREE.CylinderGeometry(0.03, 0.045, 0.035, 16).translate(0, 0.262, 0);
   const head = new THREE.SphereGeometry(0.082, 20, 16).translate(0, 0.315, 0);
+  // Mahkota pion: kerucut kecil di atas kepala.
+  const crown = new THREE.ConeGeometry(0.045, 0.07, 16).translate(0, 0.39, 0);
+  // Hidung: bola kecil di depan kepala (arah +z = depan pion).
+  const nose = new THREE.SphereGeometry(0.022, 12, 10).translate(0, 0.315, 0.075);
   const merged = mergeGeometries(
-    [base, baseRing, lowerBody, upperBody, collar, neck, head],
+    [base, baseRing, lowerBody, upperBody, collar, neck, head, crown, nose],
     false,
   );
-  for (const g of [base, baseRing, lowerBody, upperBody, collar, neck, head]) g.dispose();
+  for (const g of [base, baseRing, lowerBody, upperBody, collar, neck, head, crown, nose]) g.dispose();
   return merged;
+}
+
+// Mata pion: dua bola kecil hitam di depan kepala (mesh terpisah, warna gelap).
+function buildPawnEyes() {
+  const eyeMat = new THREE.MeshBasicMaterial({ color: '#1a1208' });
+  const group = new THREE.Group();
+  for (const sx of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.016, 10, 8), eyeMat);
+    eye.position.set(sx * 0.035, 0.335, 0.068);
+    group.add(eye);
+  }
+  return group;
 }
 
 // Pajangan pion warna-warni di papan saat layar intro.
@@ -819,6 +835,7 @@ function buildPawns() {
     boardGroup.remove(p.mesh);
     p.mat.dispose();
     p.ring.material.dispose();
+    p.eyes?.children.forEach((e) => e.material.dispose());
   }
   pawns = [];
 
@@ -834,6 +851,9 @@ function buildPawns() {
     mesh.castShadow = true;
     mesh.receiveShadow = false;
     mesh.userData = { pi };
+    // Mata: anak mesh, ikut rotasi pion. Depan pion = +z.
+    const eyes = buildPawnEyes();
+    mesh.add(eyes);
 
     const ringMat = new THREE.MeshBasicMaterial({
       color: player.color,
@@ -850,11 +870,20 @@ function buildPawns() {
     mesh.add(ring);
 
     boardGroup.add(mesh);
-    pawns[pi] = { mesh, mat, ring, color: player.color };
+    pawns[pi] = { mesh, mat, ring, color: player.color, eyes };
   });
 }
 
 // Tempatkan pion sesuai state (posisi 0 = area start di luar papan).
+// Depan pion = +z local. Pion menghadap ke atas papan (arah kotak 100, +z world).
+// posisi 0 (start) menghadap ke papan juga (+z).
+function facePawn(entry, pos) {
+  if (!entry?.mesh) return;
+  // Kotak 1 di z negatif (dekat kamera), 100 di z positif (jauh). Pion jalan ke +z.
+  // Depan pion +z local → rotation.y = 0 sudah menghadap +z world. Default: 0.
+  entry.mesh.rotation.y = 0;
+}
+
 function snapPawns() {
   if (!state || !boardGroup) return;
   PLAYERS.forEach((_, pi) => {
@@ -867,6 +896,7 @@ function snapPawns() {
     entry.mesh.position.copy(v);
     entry.mesh.rotation.set(0, 0, 0);
     entry.mesh.scale.setScalar(1);
+    facePawn(entry, pos);
   });
 }
 
