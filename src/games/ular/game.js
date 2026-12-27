@@ -7,10 +7,10 @@ export const SIZE = 10;
 
 // Pemain: 0 = manusia, 1-3 = bot. Satu pion per pemain (posisi = kotak 0..100; 0 = belum mulai).
 export const PLAYERS = [
-  { name: 'Kamu', color: '#e4584d', isBot: false },
-  { name: 'Bot Hijau', color: '#58cf8a', isBot: true },
-  { name: 'Bot Kuning', color: '#f3cb52', isBot: true },
-  { name: 'Bot Biru', color: '#5aa9ff', isBot: true },
+  { name: 'Kamu', color: '#c8543e', isBot: false },
+  { name: 'Bot Hijau', color: '#6fa050', isBot: true },
+  { name: 'Bot Kuning', color: '#e8c25e', isBot: true },
+  { name: 'Bot Biru', color: '#5a86b0', isBot: true },
 ];
 
 // Tangga: dari kotak rendah naik ke kotak tinggi.

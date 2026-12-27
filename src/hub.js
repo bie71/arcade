@@ -54,7 +54,7 @@ const games = [
     description:
       'Ular tangga 3D di papan kayu: lempar dadu, panjat tangga, hindari ular, dan jadi pemain pertama yang mencapai kotak 100. Lawan 3 bot yang haus menang.',
     controls: 'Spasi lempar dadu',
-    accent: '#e8b45a',
+    accent: '#d8a84e',
     href: '/src/games/ular/index.html',
   },
 ];

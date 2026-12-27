@@ -99,11 +99,11 @@ function cellVec(n, y = 0) {
   return new THREE.Vector3(cellX(col), y, cellZ(row));
 }
 
-// Palet papan.
+// Palet papan (kayu klasik).
 const C_TILE_A = new THREE.Color('#e8d8a8');
 const C_TILE_B = new THREE.Color('#b8845a');
-const C_START = new THREE.Color('#6fcf8f');
-const C_END = new THREE.Color('#e8b45a');
+const C_START = new THREE.Color('#8aa860');
+const C_END = new THREE.Color('#d8a84e');
 const C_WOOD = new THREE.Color('#2b1a12');
 
 const raycaster = new THREE.Raycaster();
@@ -303,7 +303,7 @@ function makeDiceTexture(value) {
     const row = Math.floor(p / 3);
     const x = 32 + col * 32;
     const y = 32 + row * 32;
-    g.fillStyle = '#18212e';
+    g.fillStyle = '#4a3020';
     g.beginPath();
     g.arc(x, y, 9, 0, Math.PI * 2);
     g.fill();
@@ -325,20 +325,36 @@ function makeBgTexture() {
   c.height = 1024;
   const g = c.getContext('2d');
 
+  // Dinding ruangan kayu hangat: gradasi coklat gelap ke emas redup.
   const grad = g.createLinearGradient(0, 0, 0, 1024);
-  grad.addColorStop(0, '#050716');
-  grad.addColorStop(0.5, '#0a0f2e');
-  grad.addColorStop(1, '#12082a');
+  grad.addColorStop(0, '#140c06');
+  grad.addColorStop(0.55, '#241609');
+  grad.addColorStop(1, '#3a2410');
   g.fillStyle = grad;
   g.fillRect(0, 0, 1024, 1024);
 
-  const nebulae = [
-    [260, 300, 340, 'rgba(88, 60, 200, 0.20)'],
-    [720, 220, 300, 'rgba(40, 90, 220, 0.16)'],
-    [520, 640, 380, 'rgba(150, 50, 180, 0.12)'],
-    [140, 760, 260, 'rgba(30, 140, 200, 0.10)'],
+  // Serat kayu horizontal halus di dinding.
+  for (let i = 0; i < 90; i++) {
+    const y0 = (i / 90) * 1024 + Math.sin(i * 2.3) * 8;
+    g.strokeStyle = i % 3 === 0 ? 'rgba(120, 80, 44, 0.16)' : 'rgba(10, 5, 2, 0.14)';
+    g.lineWidth = 1 + (i % 3) * 0.7;
+    g.beginPath();
+    for (let x = 0; x <= 1024; x += 24) {
+      const y = y0 + Math.sin(x * 0.008 + i * 0.8) * 6;
+      if (x === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+
+  // Cahaya lampu hangat di beberapa titik (kayu tersinari).
+  const glows = [
+    [260, 300, 380, 'rgba(232, 168, 84, 0.13)'],
+    [760, 220, 330, 'rgba(200, 120, 56, 0.10)'],
+    [520, 700, 420, 'rgba(232, 194, 94, 0.08)'],
+    [120, 760, 260, 'rgba(160, 90, 40, 0.10)'],
   ];
-  for (const [x, y, r, col] of nebulae) {
+  for (const [x, y, r, col] of glows) {
     const rg = g.createRadialGradient(x, y, 0, x, y, r);
     rg.addColorStop(0, col);
     rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
@@ -346,50 +362,16 @@ function makeBgTexture() {
     g.fillRect(0, 0, 1024, 1024);
   }
 
-  for (let i = 0; i < 320; i++) {
+  // Debu halus melayang di cahaya.
+  for (let i = 0; i < 220; i++) {
     const x = Math.random() * 1024;
     const y = Math.random() * 1024;
-    const r = Math.random() * 1.4 + 0.3;
-    const a = 0.3 + Math.random() * 0.6;
-    g.fillStyle = `rgba(200, 220, 255, ${a})`;
+    const r = Math.random() * 1.2 + 0.3;
+    const a = 0.12 + Math.random() * 0.3;
+    g.fillStyle = `rgba(255, 226, 170, ${a})`;
     g.beginPath();
     g.arc(x, y, r, 0, Math.PI * 2);
     g.fill();
-  }
-  for (let i = 0; i < 14; i++) {
-    const x = Math.random() * 1024;
-    const y = Math.random() * 700;
-    const r = 2 + Math.random() * 2.5;
-    const rg = g.createRadialGradient(x, y, 0, x, y, r * 4);
-    rg.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
-    rg.addColorStop(0.3, 'rgba(180, 210, 255, 0.5)');
-    rg.addColorStop(1, 'rgba(180, 210, 255, 0)');
-    g.fillStyle = rg;
-    g.fillRect(x - r * 4, y - r * 4, r * 8, r * 8);
-    g.strokeStyle = 'rgba(220, 235, 255, 0.55)';
-    g.lineWidth = 0.8;
-    g.beginPath();
-    g.moveTo(x - r * 3.5, y);
-    g.lineTo(x + r * 3.5, y);
-    g.moveTo(x, y - r * 3.5);
-    g.lineTo(x, y + r * 3.5);
-    g.stroke();
-  }
-
-  for (let i = 0; i < 5; i++) {
-    const x = Math.random() * 900;
-    const y = Math.random() * 400;
-    const len = 40 + Math.random() * 70;
-    const lg = g.createLinearGradient(x, y, x + len, y + len * 0.35);
-    lg.addColorStop(0, 'rgba(255, 255, 255, 0)');
-    lg.addColorStop(0.7, 'rgba(200, 225, 255, 0.5)');
-    lg.addColorStop(1, 'rgba(255, 255, 255, 0.9)');
-    g.strokeStyle = lg;
-    g.lineWidth = 1.1;
-    g.beginPath();
-    g.moveTo(x, y);
-    g.lineTo(x + len, y + len * 0.35);
-    g.stroke();
   }
 
   const tex = new THREE.CanvasTexture(c);
@@ -473,9 +455,9 @@ function buildBoardMesh() {
   group.add(slab);
 
   const neonMat = new THREE.MeshBasicMaterial({
-    color: '#ffb15c',
+    color: '#d8a84e',
     transparent: true,
-    opacity: 0.8,
+    opacity: 0.75,
     toneMapped: false,
   });
   const edge = BOARD_HALF + 0.21;
@@ -493,7 +475,7 @@ function buildBoardMesh() {
 
   // 4 sudut emas kecil.
   const goldMat = new THREE.MeshStandardMaterial({
-    color: '#ffb15c',
+    color: '#d8a84e',
     roughness: 0.3,
     metalness: 0.85,
     emissive: '#3a1f08',
@@ -751,7 +733,7 @@ function buildScene() {
 
   scene = new THREE.Scene();
   scene.background = makeBgTexture();
-  scene.fog = new THREE.Fog('#0a0f2e', 26, 58);
+  scene.fog = new THREE.Fog('#1c1108', 26, 58);
 
   camera = new THREE.PerspectiveCamera(38, 1, 0.1, 120);
 
@@ -816,10 +798,10 @@ function buildScene() {
   scene.add(diceGroup);
 
   // ---------- Pencahayaan ----------
-  const ambient = new THREE.AmbientLight('#7086b3', 0.55);
+  const ambient = new THREE.AmbientLight('#c9a06a', 0.5);
   scene.add(ambient);
 
-  const hemi = new THREE.HemisphereLight('#3b4f7a', '#2a170f', 0.42);
+  const hemi = new THREE.HemisphereLight('#8a6438', '#241408', 0.45);
   scene.add(hemi);
 
   const keyLight = new THREE.DirectionalLight('#fff0d2', 2.1);
@@ -845,11 +827,11 @@ function buildScene() {
   scene.add(spotLight);
   scene.add(spotLight.target);
 
-  playerLight = new THREE.PointLight('#e4584d', 38, 16, 2);
+  playerLight = new THREE.PointLight('#ffb46a', 38, 16, 2);
   playerLight.position.set(0, 0.8, -5.6);
   scene.add(playerLight);
 
-  const rim = new THREE.PointLight('#35f2ff', 46, 26, 2);
+  const rim = new THREE.PointLight('#ffd9a0', 46, 26, 2);
   rim.position.set(-7.5, 3.2, 6.5);
   scene.add(rim);
   const rimWarm = new THREE.PointLight('#ff9a4d', 26, 22, 2);
@@ -1357,7 +1339,7 @@ async function afterRoll() {
     } else if (ev === 'snake') {
       addLog(`${colorName(pi)} <b>kena ular</b> turun ke kotak ${pos}.`);
       sfx.crash();
-      triggerPulse(entry.mesh.position.clone(), '#e4584d');
+      triggerPulse(entry.mesh.position.clone(), '#c8543e');
     } else if (ev === 'win') {
       addLog(`${colorName(pi)} mencapai <b>100</b>!`);
     }

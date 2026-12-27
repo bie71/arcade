@@ -11,7 +11,7 @@ const ACCENTS = {
   galaxy: '#ffb15c',
   melayang: '#86d8ff',
   ludo: '#58cf8a',
-  ular: '#e8b45a',
+  ular: '#d8a84e',
 };
 
 const damp = (current, target, lambda, dt) => current + (target - current) * (1 - Math.exp(-lambda * dt));
@@ -612,12 +612,24 @@ function drawLudo(ctx, w, h, t) {
 
 // Ular Tangga: papan 10x10, dadu bergoyang, pion melompat kotak.
 function drawUlar(ctx, w, h, t) {
-  // Latar hijau lembut di bawah langit malam.
+  // Latar kayu hangat: dinding coklat + serat kayu.
   const bg = ctx.createLinearGradient(0, 0, 0, h);
-  bg.addColorStop(0, '#1d2b3a');
-  bg.addColorStop(1, '#25402e');
+  bg.addColorStop(0, '#241609');
+  bg.addColorStop(1, '#3a2410');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(120, 80, 44, 0.18)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i < 14; i++) {
+    const y0 = (i / 14) * h + Math.sin(i * 2.3) * 4;
+    ctx.beginPath();
+    for (let x = 0; x <= w; x += 24) {
+      const y = y0 + Math.sin(x * 0.02 + i) * 3;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+  }
 
   // Papan miring isometrik: grid 10x10 warna bergantian.
   const cell = Math.min(w, h) / 13;
@@ -630,7 +642,7 @@ function drawUlar(ctx, w, h, t) {
     const base = shade ? '#e8d8a8' : '#b8845a';
     const start = c === 0 && r === 9;
     const end = c === 9 && r === 0;
-    return start ? '#6fcf8f' : end ? '#e8b45a' : base;
+    return start ? '#8aa860' : end ? '#d8a84e' : base;
   };
   for (let r = 0; r < 10; r++) {
     for (let c = 0; c < 10; c++) {
