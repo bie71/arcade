@@ -379,6 +379,24 @@ function makeBgTexture() {
   return tex;
 }
 
+// Nomor kotak di papan: canvas kecil, angka coklat tua.
+function makeTileNumberTexture(n, isEnd) {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const g = c.getContext('2d');
+  g.clearRect(0, 0, 64, 64);
+  g.fillStyle = isEnd ? 'rgba(74, 44, 16, 0.85)' : 'rgba(74, 48, 26, 0.72)';
+  g.font = '700 30px "Space Grotesk", "Inter", sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(String(n), 32, 34);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
 function makeDustTexture() {
   const c = document.createElement('canvas');
   c.width = 32;
@@ -444,6 +462,21 @@ function buildBoardMesh() {
   tilesMesh.name = 'ular-tiles';
   group.add(tilesMesh);
 
+  // Nomor kotak 1..100 sebagai plane bertekstur di atas tiap sel.
+  const numberTexs = [];
+  for (let n = 1; n <= 100; n++) {
+    const { row, col } = cellRC(n);
+    const tex = makeTileNumberTexture(n, n === 100);
+    numberTexs.push(tex);
+    const plane = new THREE.Mesh(
+      new THREE.PlaneGeometry(TILE * 0.86, TILE * 0.86).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }),
+    );
+    plane.position.set(cellX(col), 0.036, cellZ(row));
+    plane.renderOrder = 1;
+    group.add(plane);
+  }
+
   // Rangka kayu + pita neon amber di tepi papan.
   const slab = new THREE.Mesh(
     new THREE.BoxGeometry(BOARD_SPAN + 0.42, 0.42, BOARD_SPAN + 0.42),
@@ -493,53 +526,186 @@ function buildBoardMesh() {
 }
 
 // ============================================================
-// Ular 3D: TubeGeometry kurva S dari kotak ekor ke kepala.
+// Ular 2D: sprite digambar di canvas — badan meliuk, sisik detail,
+// kepala dengan mata, lidah, dan noktah hidung.
 // ============================================================
-function buildSnakeMeshes(group) {
-  const snakeMat = new THREE.MeshStandardMaterial({
-    color: '#4fae6a',
-    roughness: 0.42,
-    metalness: 0.12,
-    emissive: '#1a4028',
-    emissiveIntensity: 0.25,
-  });
-  const headMat = new THREE.MeshStandardMaterial({
-    color: '#5fc47c',
-    roughness: 0.35,
-    metalness: 0.15,
-  });
+function makeSnakeTexture(hue) {
+  // hue: warna dasar ular ('green' | 'orange')
+  const W = 256;
+  const H = 128;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const g = c.getContext('2d');
 
-  for (const [from, to] of SNAKES) {
+  const body = hue === 'orange' ? '#c07a40' : '#6f9a52';
+  const belly = hue === 'orange' ? '#e0b070' : '#b8c88a';
+  const dark = hue === 'orange' ? '#8a4e22' : '#4a6e34';
+  const outline = hue === 'orange' ? '#5a3012' : '#2e4a20';
+
+  // Badan: kurva S horizontal, tebal di tengah, mengecil ke ekor.
+  const cx = (p) => 20 + p * (W - 60);
+  const cy = (p) => H / 2 + Math.sin(p * Math.PI * 2.2) * H * 0.24;
+  const width = (p) => 9 + Math.sin(p * Math.PI) * 15 - p * 5;
+
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+
+  // Bayangan halus di bawah badan.
+  g.strokeStyle = 'rgba(0, 0, 0, 0.25)';
+  g.lineWidth = 26;
+  g.beginPath();
+  for (let i = 0; i <= 40; i++) {
+    const p = i / 40;
+    if (i === 0) g.moveTo(cx(p), cy(p) + 3);
+    else g.lineTo(cx(p), cy(p) + 3);
+  }
+  g.stroke();
+
+  // Badan dasar.
+  g.strokeStyle = body;
+  g.beginPath();
+  for (let i = 0; i <= 40; i++) {
+    const p = i / 40;
+    const w = width(p);
+    if (i === 0) g.moveTo(cx(p), cy(p));
+    else g.lineTo(cx(p), cy(p));
+  }
+  g.lineWidth = 22;
+  g.stroke();
+
+  // Gradasi badan: sisi atas lebih terang.
+  g.strokeStyle = belly;
+  g.globalAlpha = 0.35;
+  g.beginPath();
+  for (let i = 0; i <= 40; i++) {
+    const p = i / 40;
+    if (i === 0) g.moveTo(cx(p), cy(p) - 5);
+    else g.lineTo(cx(p), cy(p) - 5);
+  }
+  g.lineWidth = 8;
+  g.stroke();
+  g.globalAlpha = 1;
+
+  // Sisik: deretan lengkungan kecil sepanjang badan.
+  g.strokeStyle = dark;
+  g.lineWidth = 1.4;
+  for (let i = 2; i < 38; i++) {
+    const p = i / 40;
+    const w = width(p);
+    const x = cx(p);
+    const y = cy(p);
+    // Sisik atas & bawah (deretan setengah lingkaran kecil).
+    for (const s of [-1, 1]) {
+      g.beginPath();
+      g.arc(x, y + s * w * 0.42, 4.2, s > 0 ? 0 : Math.PI, s > 0 ? Math.PI : Math.PI * 2);
+      g.stroke();
+    }
+    // Garis tengah badan (belang).
+    if (i % 3 === 0) {
+      g.beginPath();
+      g.moveTo(x - 2, y);
+      g.lineTo(x + 2, y);
+      g.stroke();
+    }
+  }
+
+  // Bintik gelap acak di punggung (pola ular).
+  g.fillStyle = dark;
+  for (let i = 0; i < 26; i++) {
+    const p = 0.08 + (i / 26) * 0.84;
+    const w = width(p);
+    const x = cx(p) + Math.sin(i * 2.7) * w * 0.4;
+    const y = cy(p) + Math.cos(i * 3.1) * w * 0.35;
+    g.globalAlpha = 0.4;
+    g.beginPath();
+    g.ellipse(x, y, 3.2, 2.2, Math.sin(i), 0, Math.PI * 2);
+    g.fill();
+  }
+  g.globalAlpha = 1;
+
+  // Kepala di ujung kanan (arah jalan).
+  const hx = cx(1) + 6;
+  const hy = cy(1);
+  // Leher.
+  g.strokeStyle = body;
+  g.lineWidth = 20;
+  g.beginPath();
+  g.moveTo(cx(1), cy(1));
+  g.lineTo(hx - 4, hy);
+  g.stroke();
+  // Kepala: elips memanjang.
+  g.fillStyle = body;
+  g.strokeStyle = outline;
+  g.lineWidth = 2;
+  g.beginPath();
+  g.ellipse(hx + 8, hy, 16, 11, 0, 0, Math.PI * 2);
+  g.fill();
+  g.stroke();
+  // Moncong.
+  g.fillStyle = belly;
+  g.beginPath();
+  g.ellipse(hx + 16, hy + 3, 8, 6, 0, 0, Math.PI * 2);
+  g.fill();
+  // Mata: putih + pupil vertikal.
+  for (const s of [-1, 1]) {
+    g.fillStyle = '#f5e8c8';
+    g.beginPath();
+    g.arc(hx + 6, hy + s * 5.5, 3.6, 0, Math.PI * 2);
+    g.fill();
+    g.strokeStyle = outline;
+    g.lineWidth = 1;
+    g.stroke();
+    g.fillStyle = '#1a1208';
+    g.beginPath();
+    g.ellipse(hx + 6.5, hy + s * 5.5, 1.1, 2.4, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  // Lidah bercabang merah keluar dari moncong.
+  g.strokeStyle = '#c03828';
+  g.lineWidth = 1.6;
+  g.beginPath();
+  g.moveTo(hx + 24, hy + 3);
+  g.lineTo(hx + 32, hy + 1);
+  g.moveTo(hx + 32, hy + 1);
+  g.lineTo(hx + 36, hy - 2);
+  g.moveTo(hx + 32, hy + 1);
+  g.lineTo(hx + 36, hy + 4);
+  g.stroke();
+  // Lubang hidung.
+  g.fillStyle = outline;
+  g.beginPath();
+  g.arc(hx + 18, hy - 1, 1.1, 0, Math.PI * 2);
+  g.fill();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function buildSnakeMeshes(group) {
+  const texGreen = makeSnakeTexture('green');
+  const texOrange = makeSnakeTexture('orange');
+
+  for (let si = 0; si < SNAKES.length; si++) {
+    const [from, to] = SNAKES[si];
     const a = cellVec(from);
     const b = cellVec(to);
-    const mid = a.clone().add(b).multiplyScalar(0.5);
-    // Lengkung S sederhana: offset lateral + angkat sedikit.
+    // Ular 2D: plane horizontal di atas papan, dari kotak ekor ke kepala.
     const dir = b.clone().sub(a);
     const len = dir.length();
-    const side = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
-    mid.add(side.multiplyScalar(len * 0.22));
-    mid.y += 0.22;
-    const curve = new THREE.CatmullRomCurve3([a, mid, b]);
-    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 26, 0.13, 8, false), snakeMat);
-    tube.castShadow = true;
-    group.add(tube);
-
-    // Kepala di kotak ekor (from).
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), headMat);
-    head.position.copy(a);
-    head.position.y += 0.06;
-    head.castShadow = true;
-    group.add(head);
-    // Mata.
-    const eyeMat = new THREE.MeshBasicMaterial({ color: '#101812' });
-    const eyeGeo = new THREE.SphereGeometry(0.035, 8, 6);
-    for (const sx of [-1, 1]) {
-      const eye = new THREE.Mesh(eyeGeo, eyeMat);
-      eye.position.copy(a);
-      eye.position.y += 0.12;
-      eye.position.x += sx * 0.09;
-      group.add(eye);
-    }
+    const angle = Math.atan2(dir.z, dir.x);
+    const mid = a.clone().add(b).multiplyScalar(0.5);
+    const tex = si % 2 === 0 ? texGreen : texOrange;
+    const plane = new THREE.Mesh(
+      new THREE.PlaneGeometry(len + 0.55, 0.62).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }),
+    );
+    plane.position.set(mid.x, 0.09, mid.z);
+    plane.rotation.y = -angle;
+    plane.renderOrder = 2;
+    group.add(plane);
   }
 }
 
