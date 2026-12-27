@@ -20,6 +20,17 @@ const damp = (current, target, lambda, dt) => current + (target - current) * (1 
 /* Layar CRT: animasi 2D kecil di dalam texture                        */
 /* ------------------------------------------------------------------ */
 
+// Rounded rect path helper, dipakai beberapa drawer.
+function rr(ctx, x, y, ww, hh, rad) {
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + ww, y, x + ww, y + hh, rad);
+  ctx.arcTo(x + ww, y + hh, x, y + hh, rad);
+  ctx.arcTo(x, y + hh, x, y, rad);
+  ctx.arcTo(x, y, x + ww, y, rad);
+  ctx.closePath();
+}
+
 function drawScanlines(ctx, w, h) {
   ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
   for (let y = 0; y < h; y += 3) ctx.fillRect(0, y, w, 1);
@@ -381,22 +392,12 @@ function drawLudo(ctx, w, h, t) {
   const by = (h - size) / 2;
   const cell = size / 15;
 
-  const rr = (x, y, ww, hh, rad) => {
-    ctx.beginPath();
-    ctx.moveTo(x + rad, y);
-    ctx.arcTo(x + ww, y, x + ww, y + hh, rad);
-    ctx.arcTo(x + ww, y + hh, x, y + hh, rad);
-    ctx.arcTo(x, y + hh, x, y, rad);
-    ctx.arcTo(x, y, x + ww, y, rad);
-    ctx.closePath();
-  };
-
   // Papan dasar krem gelap dengan bingkai hijau lembut.
   ctx.save();
   ctx.shadowColor = 'rgba(88, 207, 138, 0.35)';
   ctx.shadowBlur = 18;
   ctx.fillStyle = '#e9e2cf';
-  rr(bx, by, size, size, 8);
+  rr(ctx, bx, by, size, size, 8);
   ctx.fill();
   ctx.restore();
 
@@ -415,7 +416,7 @@ function drawLudo(ctx, w, h, t) {
     ctx.fillStyle = base.color;
     ctx.fillRect(cellX(base.c), cellY(base.r), cell * 6, cell * 6);
     ctx.fillStyle = '#f5efdf';
-    rr(cellX(base.c + 1), cellY(base.r + 1), cell * 4, cell * 4, 5);
+    rr(ctx, cellX(base.c + 1), cellY(base.r + 1), cell * 4, cell * 4, 5);
     ctx.fill();
     ctx.fillStyle = base.color;
     for (const [dr, dc] of [[1, 1], [1, 4], [4, 1], [4, 4]]) {
@@ -497,7 +498,7 @@ function drawLudo(ctx, w, h, t) {
   }
   ctx.strokeStyle = 'rgba(88, 207, 138, 0.5)';
   ctx.lineWidth = 1.5;
-  rr(bx, by, size, size, 8);
+  rr(ctx, bx, by, size, size, 8);
   ctx.stroke();
 
   // Empat pion dot berputar mengelilingi ring sesuai waktu.
@@ -564,12 +565,12 @@ function drawLudo(ctx, w, h, t) {
   ctx.shadowColor = 'rgba(88, 207, 138, 0.45)';
   ctx.shadowBlur = 14;
   ctx.fillStyle = '#f5efdf';
-  rr(-diceSize / 2, -diceSize / 2, diceSize, diceSize, 10);
+  rr(ctx, -diceSize / 2, -diceSize / 2, diceSize, diceSize, 10);
   ctx.fill();
   ctx.shadowBlur = 0;
   ctx.strokeStyle = 'rgba(9, 13, 22, 0.25)';
   ctx.lineWidth = 1.5;
-  rr(-diceSize / 2, -diceSize / 2, diceSize, diceSize, 10);
+  rr(ctx, -diceSize / 2, -diceSize / 2, diceSize, diceSize, 10);
   ctx.stroke();
   ctx.fillStyle = '#16241f';
   const step = diceSize * 0.27;
@@ -753,7 +754,7 @@ function drawUlar(ctx, w, h, t) {
   ctx.fillStyle = '#f4efe2';
   ctx.strokeStyle = 'rgba(0,0,0,0.3)';
   ctx.lineWidth = 1;
-  rr(dx - 9, dy - 9, 18, 18, 4);
+  rr(ctx, dx - 9, dy - 9, 18, 18, 4);
   ctx.fill();
   ctx.stroke();
   ctx.fillStyle = '#2e3a2e';
