@@ -469,7 +469,7 @@ function buildBoardMesh() {
     const tex = makeTileNumberTexture(n, n === 100);
     numberTexs.push(tex);
     const plane = new THREE.Mesh(
-      new THREE.PlaneGeometry(TILE * 0.86, TILE * 0.86).rotateX(Math.PI / 2),
+      new THREE.PlaneGeometry(TILE * 0.86, TILE * 0.86).rotateX(Math.PI / 2).rotateY(Math.PI),
       new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
     );
     plane.position.set(cellX(col), 0.036, cellZ(row));
@@ -1637,6 +1637,10 @@ function setPanelHidden(hidden) {
   btnPanel.setAttribute('aria-pressed', String(!hidden));
 }
 btnPanel.addEventListener('click', () => setPanelHidden(!panelHidden));
+
+diceBtn.addEventListener('click', () => {
+  if (state && phase === 'roll' && !PLAYERS[state.turn].isBot) doRoll();
+});
 
 window.addEventListener('keydown', (event) => {
   if (event.code === 'Space' && state && phase === 'roll' && !PLAYERS[state.turn].isBot) {
