@@ -104,6 +104,48 @@ a {
   transition: background 0.2s;
 }
 
+.ul-turn__timer {
+  font-family: var(--ul-mono, monospace);
+  font-variant-numeric: tabular-nums;
+  color: var(--ul-muted);
+  font-size: 0.85em;
+  min-width: 2.4em;
+  text-align: right;
+}
+
+.ul-turn__timer--warn {
+  color: #e4584d;
+  font-weight: 700;
+}
+
+.ul-turn-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: rgba(216, 176, 106, 0.12);
+  overflow: hidden;
+}
+
+.ul-turn-bar__fill {
+  display: block;
+  height: 100%;
+  width: 100%;
+  background: var(--ul-warm);
+  transform-origin: left;
+  transform: scaleX(1);
+  transition: background 0.2s;
+}
+
+.ul-turn-bar__fill--warn {
+  animation: ul-bar-blink 0.5s steps(2) infinite;
+}
+
+@keyframes ul-bar-blink {
+  50% { opacity: 0.35; }
+}
+
 .ul-top__actions {
   display: flex;
   gap: 8px;

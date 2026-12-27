@@ -25,6 +25,9 @@ const diceFace = document.getElementById('dice-face');
 const diceHint = document.getElementById('dice-hint');
 const turnDot = document.getElementById('turn-dot');
 const turnName = document.getElementById('turn-name');
+const turnTimer = document.getElementById('turn-timer');
+const turnBarFill = document.getElementById('turn-bar-fill');
+const TURN_LIMIT = 30;
 const introEl = document.getElementById('intro');
 const setupEl = document.getElementById('setup');
 const seatList = document.getElementById('seat-list');
@@ -79,6 +82,8 @@ let mode = 'bot';
 let seats = [];
 let activeSeats = []; // seats tanpa yang off; index = index pemain di state
 let online = null; // { mySeat, handled:Set } saat mode online
+let turnTick = 0;
+let turnDeadline = 0;
 
 // ============================================================
 // Koordinat papan 3D
@@ -337,11 +342,11 @@ function makeBgTexture() {
   c.height = 1024;
   const g = c.getContext('2d');
 
-  // Dinding ruangan kayu hangat: gradasi coklat gelap ke emas redup.
+  // Dinding ruangan kayu hangat: atas terang (cahaya lampu), bawah gelap.
   const grad = g.createLinearGradient(0, 0, 0, 1024);
-  grad.addColorStop(0, '#140c06');
+  grad.addColorStop(0, '#3a2410');
   grad.addColorStop(0.55, '#241609');
-  grad.addColorStop(1, '#3a2410');
+  grad.addColorStop(1, '#140c06');
   g.fillStyle = grad;
   g.fillRect(0, 0, 1024, 1024);
 
@@ -359,12 +364,12 @@ function makeBgTexture() {
     g.stroke();
   }
 
-  // Cahaya lampu hangat di beberapa titik (kayu tersinari).
+  // Cahaya lampu hangat di atas (kayu tersinari dari lampu langit-langit).
   const glows = [
-    [260, 300, 380, 'rgba(232, 168, 84, 0.13)'],
-    [760, 220, 330, 'rgba(200, 120, 56, 0.10)'],
-    [520, 700, 420, 'rgba(232, 194, 94, 0.08)'],
-    [120, 760, 260, 'rgba(160, 90, 40, 0.10)'],
+    [260, 180, 380, 'rgba(232, 168, 84, 0.13)'],
+    [760, 150, 330, 'rgba(200, 120, 56, 0.10)'],
+    [520, 240, 420, 'rgba(232, 194, 94, 0.08)'],
+    [120, 210, 260, 'rgba(160, 90, 40, 0.10)'],
   ];
   for (const [x, y, r, col] of glows) {
     const rg = g.createRadialGradient(x, y, 0, x, y, r);
@@ -1304,6 +1309,50 @@ async function animateSteps(entry, from, to) {
   return true;
 }
 
+// Naik tangga: menyusuri garis tangga dari kotak bawah ke kotak atas,
+// dengan lonjakan kecil di tiap anak tangga (rasa "step-step naik").
+async function animateLadder(entry, from, to) {
+  const mesh = entry.mesh;
+  const a = cellVec(from);
+  const b = cellVec(to);
+  const steps = Math.max(4, Math.round(a.distanceTo(b) / 0.55));
+  for (let i = 1; i <= steps; i++) {
+    const p = i / steps;
+    const target = a.clone().lerp(b, p);
+    target.y = Math.sin(Math.PI * p) * 0.35 + p * 0.1;
+    const ok = await hopPawn(entry, target, 130, 0.18);
+    if (!ok) return false;
+  }
+  mesh.position.copy(b);
+  return true;
+}
+
+// Kena ular: pion merayap mengikuti badan ular — jalur sinusoidal di
+// sepanjang garis dari kotak kepala ke kotak ekor, turun perlahan.
+async function animateSnake(entry, from, to) {
+  const mesh = entry.mesh;
+  const a = cellVec(from);
+  const b = cellVec(to);
+  const dir = b.clone().sub(a);
+  const len = dir.length();
+  const side = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+  const dur = Math.min(1100, 380 + len * 55);
+  const ok = await tween(dur, (k) => {
+    const p = a.clone().lerp(b, k);
+    // Rayapan: menyimpang kiri-kanan dari garis lurus, melandai ke belakang.
+    const sway = Math.sin(k * Math.PI * 4) * 0.28 * Math.sin(Math.PI * Math.min(1, k * 1.15));
+    p.add(side.clone().multiplyScalar(sway));
+    p.y = Math.sin(Math.PI * k) * 0.22;
+    mesh.position.copy(p);
+    mesh.rotation.y = Math.sin(k * Math.PI * 4) * 0.5;
+  });
+  if (!ok) return false;
+  mesh.rotation.y = 0;
+  mesh.position.copy(b);
+  squashPawn(entry, 0.22, 120);
+  return true;
+}
+
 // Pion pemenang melompat-lompat terus sampai game diulang.
 async function bounceWinner(entry, myId) {
   const mesh = entry.mesh;
@@ -1522,6 +1571,8 @@ function startGame() {
   setupEl.hidden = true;
   overEl.hidden = true;
   clearTimeout(botTimer);
+  clearInterval(turnTick);
+  renderTimer(null);
   stopDiceShuffle();
   cancelTweens();
   runId += 1;
@@ -1565,6 +1616,50 @@ function updateTurn() {
   turnName.textContent = player.name;
   turnDot.style.background = player.color;
   playerLight.color.set(player.color);
+  startTurnClock();
+}
+
+// Timer 30 detik per giliran. Habis → lempar dadu otomatis (samain kyk ludo).
+function startTurnClock() {
+  clearInterval(turnTick);
+  turnDeadline = performance.now() + TURN_LIMIT * 1000;
+  renderTimer(TURN_LIMIT);
+  turnTick = setInterval(() => {
+    if (!state || phase === 'over' || phase === 'intro') {
+      clearInterval(turnTick);
+      renderTimer(null);
+      return;
+    }
+    const left = Math.max(0, (turnDeadline - performance.now()) / 1000);
+    renderTimer(left);
+    if (left <= 0) {
+      clearInterval(turnTick);
+      autoPlayTurn();
+    }
+  }, 250);
+}
+
+function renderTimer(left) {
+  if (left === null) {
+    turnTimer.textContent = '';
+    turnTimer.classList.remove('ul-turn__timer--warn');
+    turnBarFill.classList.remove('ul-turn-bar__fill--warn');
+    turnBarFill.style.transform = 'scaleX(1)';
+    return;
+  }
+  turnTimer.textContent = `${Math.ceil(left)}s`;
+  turnBarFill.style.transform = `scaleX(${left / TURN_LIMIT})`;
+  const warn = left <= 5;
+  turnTimer.classList.toggle('ul-turn__timer--warn', warn);
+  turnBarFill.classList.toggle('ul-turn-bar__fill--warn', warn);
+}
+
+function autoPlayTurn() {
+  if (!state || phase !== 'roll') return;
+  if (online && state.turn !== online.mySeat) return;
+  if (activeSeats[state.turn].isBot) return; // bot punya jadwal sendiri
+  addLog(`<b>${activeSeats[state.turn].name}</b> kehabisan waktu — dilempar otomatis.`);
+  doRoll();
 }
 
 function setHint(html) {
@@ -1652,28 +1747,34 @@ async function afterRoll(sendEvent = true) {
   const entry = pawns[pi];
   const myId = runId;
 
-  // Animasi lompat sel per sel.
+  // Animasi lompat sel per sel. Kalau ketemu tangga/ular, berhenti di kotak
+  // dadu dulu — animasi naik/turun lanjut di bawah.
+  const landPos = events.includes('ladder') || events.includes('snake')
+    ? from + dice
+    : pos;
   let ok = true;
-  if (events.includes('move') && pos !== from) {
-    ok = await animateSteps(entry, from, pos);
+  if (landPos !== from) {
+    ok = await animateSteps(entry, from, landPos);
   } else {
-    ok = await hopPawn(entry, cellVec(pos), 260, 0.45);
+    ok = await hopPawn(entry, cellVec(landPos), 260, 0.45);
   }
   if (!ok || myId !== runId) return;
 
-  for (const ev of events) {
-    if (ev === 'ladder') {
-      addLog(`${colorName(pi)} <b>naik tangga</b> ke kotak ${pos}!`);
-      sfx.boost();
-      triggerPulse(entry.mesh.position.clone(), '#ffd75e');
-    } else if (ev === 'snake') {
-      addLog(`${colorName(pi)} <b>kena ular</b> turun ke kotak ${pos}.`);
-      sfx.crash();
-      triggerPulse(entry.mesh.position.clone(), '#c8543e');
-    } else if (ev === 'win') {
-      addLog(`${colorName(pi)} mencapai <b>100</b>!`);
-    }
+  // Tangga: pion menyusuri tangga naik. Ular: pion merayap turun badan ular.
+  if (events.includes('ladder')) {
+    addLog(`${colorName(pi)} <b>naik tangga</b> ke kotak ${pos}!`);
+    sfx.boost();
+    triggerPulse(entry.mesh.position.clone(), '#ffd75e');
+    ok = await animateLadder(entry, from + dice, pos);
+  } else if (events.includes('snake')) {
+    addLog(`${colorName(pi)} <b>kena ular</b> turun ke kotak ${pos}.`);
+    sfx.crash();
+    triggerPulse(entry.mesh.position.clone(), '#c8543e');
+    ok = await animateSnake(entry, from + dice, pos);
+  } else if (events.includes('win')) {
+    addLog(`${colorName(pi)} mencapai <b>100</b>!`);
   }
+  if (!ok || myId !== runId) return;
 
   if (!events.includes('ladder') && !events.includes('snake') && events.includes('move')) {
     sfx.pickup();
@@ -1703,6 +1804,8 @@ function endMove(extra) {
 
 function finishGame() {
   phase = 'over';
+  clearInterval(turnTick);
+  renderTimer(null);
   setDiceEnabled(false);
   highlightActive(false);
 
