@@ -77,6 +77,7 @@ const SEAT_COLORS = PLAYERS.map((p) => p.color);
 const SEAT_NAMES = ['Merah', 'Hijau', 'Kuning', 'Biru'];
 let mode = 'bot';
 let seats = [];
+let activeSeats = []; // seats tanpa yang off; index = index pemain di state
 let online = null; // { mySeat, handled:Set } saat mode online
 
 // ============================================================
@@ -850,7 +851,7 @@ function buildPawns() {
   }
   pawns = [];
 
-  seats.forEach((player, pi) => {
+  activeSeats.forEach((player, pi) => {
     const mat = new THREE.MeshStandardMaterial({
       color: player.color,
       roughness: 0.22,
@@ -897,7 +898,7 @@ function facePawn(entry, pos) {
 
 function snapPawns() {
   if (!state || !boardGroup) return;
-  seats.forEach((_, pi) => {
+  activeSeats.forEach((_, pi) => {
     const entry = pawns[pi];
     if (!entry) return;
     const pos = state.pos[pi];
@@ -1459,14 +1460,14 @@ function canRollNow() {
   return (
     state &&
     phase === 'roll' &&
-    !seats[state.turn].isBot &&
+    !activeSeats[state.turn].isBot &&
     (!online || state.turn === online.mySeat)
   );
 }
 
 function renderPlayers() {
   playersEl.replaceChildren(
-    ...seats.map((player, i) => {
+    ...activeSeats.map((player, i) => {
       const row = document.createElement('div');
       row.className = 'ul-player' + (state && i === state.turn ? ' ul-player--active' : '');
       const dot = document.createElement('span');
@@ -1498,7 +1499,7 @@ function addLog(html) {
 }
 
 function colorName(i) {
-  return `<b>${seats[i].name}</b>`;
+  return `<b>${activeSeats[i].name}</b>`;
 }
 
 function stopDiceShuffle() {
@@ -1532,8 +1533,9 @@ function startGame() {
     online = null;
   }
 
+  activeSeats = seats.filter((s) => !s.off);
   state = {
-    pos: seats.map(() => 0),
+    pos: activeSeats.map(() => 0),
     turn: 0,
     winner: null,
   };
@@ -1559,7 +1561,7 @@ function setDiceEnabled(enabled) {
 }
 
 function updateTurn() {
-  const player = seats[state.turn];
+  const player = activeSeats[state.turn];
   turnName.textContent = player.name;
   turnDot.style.background = player.color;
   playerLight.color.set(player.color);
@@ -1570,7 +1572,7 @@ function setHint(html) {
 }
 
 function maybeBotRoll() {
-  if (phase !== 'roll' || !seats[state.turn].isBot) return;
+  if (phase !== 'roll' || !activeSeats[state.turn].isBot) return;
   setDiceEnabled(false);
   const myId = runId;
   botTimer = setTimeout(() => {
@@ -1638,8 +1640,8 @@ async function afterRoll(sendEvent = true) {
 
   // Blokir kalau melewati 100.
   if (from + dice > 100) {
-    setHint(`${seats[pi].name} butuh pas — tetap di kotak ${from}.`);
-    nextTurn(state, false, seats.length);
+    setHint(`${activeSeats[pi].name} butuh pas — tetap di kotak ${from}.`);
+    nextTurn(state, false, activeSeats.length);
     endMove(false);
     return;
   }
@@ -1685,13 +1687,13 @@ async function afterRoll(sendEvent = true) {
     return;
   }
 
-  setHint(extra ? `${seats[pi].name} dapat giliran ekstra!` : 'Giliran berikutnya…');
+  setHint(extra ? `${activeSeats[pi].name} dapat giliran ekstra!` : 'Giliran berikutnya…');
   endMove(extra);
 }
 
 function endMove(extra) {
   if (!state || state.winner !== null) return;
-  nextTurn(state, extra, seats.length);
+  nextTurn(state, extra, activeSeats.length);
   updateTurn();
   phase = 'roll';
   setDiceEnabled(canRollNow());
@@ -1705,8 +1707,8 @@ function finishGame() {
   highlightActive(false);
 
   const winner = state.winner;
-  const winnerName = seats[winner].name;
-  const humanWon = !seats[winner].isBot;
+  const winnerName = activeSeats[winner].name;
+  const humanWon = !activeSeats[winner].isBot;
   if (online) online.send('finish', {});
 
   // Skor: menang = 100 - jumlah lemparan*2 (makin cepat makin tinggi), min 20.
