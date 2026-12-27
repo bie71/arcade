@@ -87,10 +87,10 @@ export function cellRC(n) {
   const idx = n - 1;
   const row = Math.floor(idx / SIZE);
   const col = row % 2 === 0 ? idx % SIZE : SIZE - 1 - (idx % SIZE);
-  return { row, col }; // row 0 = depan (z max), row 9 = belakang
+  return { row, col }; // row 0 = bawah layar (dekat kamera), row 9 = atas
 }
 
-const cellX = (col) => (col - (SIZE - 1) / 2) * CELL;
+const cellX = (col) => ((SIZE - 1) / 2 - col) * CELL; // col 0 → x positif: kotak 1 mulai dari kiri layar
 const cellZ = (row) => (row - (SIZE - 1) / 2) * CELL; // row 0 → z negatif (dekat kamera), kotak 1 di bawah
 
 function cellVec(n, y = 0) {
