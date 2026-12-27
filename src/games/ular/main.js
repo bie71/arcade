@@ -470,7 +470,7 @@ function buildBoardMesh() {
     numberTexs.push(tex);
     const plane = new THREE.Mesh(
       new THREE.PlaneGeometry(TILE * 0.86, TILE * 0.86).rotateX(Math.PI / 2),
-      new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
     );
     plane.position.set(cellX(col), 0.036, cellZ(row));
     plane.renderOrder = 1;
@@ -884,7 +884,7 @@ function highlightActive(on) {
 // ============================================================
 // Scene: ruangan arcade gelap, meja kayu, lampu, debu
 // ============================================================
-function buildScene() {
+async function buildScene() {
   renderer = new THREE.WebGLRenderer({
     canvas,
     antialias: true,
@@ -904,14 +904,21 @@ function buildScene() {
 
   camera = new THREE.PerspectiveCamera(38, 1, 0.1, 120);
 
-  // ---------- Meja kayu gelap ----------
-  const woodTex = makeWoodTexture();
-  diceTextures.push(woodTex);
+  // ---------- Meja: foto latar di bawah papan ----------
+  let bgPhotoTex = null;
+  try {
+    bgPhotoTex = await new THREE.TextureLoader().loadAsync('/assets/ular-bg.jpg');
+    bgPhotoTex.colorSpace = THREE.SRGBColorSpace;
+    bgPhotoTex.anisotropy = 4;
+  } catch (e) {
+    bgPhotoTex = makeWoodTexture();
+  }
+  diceTextures.push(bgPhotoTex);
   const tableMat = new THREE.MeshStandardMaterial({
-    map: woodTex,
-    color: '#8a6a52',
-    roughness: 0.82,
-    metalness: 0.04,
+    map: bgPhotoTex,
+    color: '#b8a088',
+    roughness: 0.9,
+    metalness: 0.02,
   });
   tableMesh = new THREE.Mesh(new THREE.PlaneGeometry(90, 70), tableMat);
   tableMesh.rotation.x = -Math.PI / 2;
@@ -1683,9 +1690,9 @@ function dispose3D() {
 // ============================================================
 // Init
 // ============================================================
-function init() {
+async function init() {
   try {
-    buildScene();
+    await buildScene();
     buildAttractPawns();
     bindPointerControls();
     resizeObserver = new ResizeObserver(() => handleResize());
