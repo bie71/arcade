@@ -469,7 +469,7 @@ function buildBoardMesh() {
     const tex = makeTileNumberTexture(n, n === 100);
     numberTexs.push(tex);
     const plane = new THREE.Mesh(
-      new THREE.PlaneGeometry(TILE * 0.86, TILE * 0.86).rotateX(Math.PI / 2).rotateY(Math.PI),
+      new THREE.PlaneGeometry(TILE * 0.86, TILE * 0.86).rotateX(Math.PI / 2).scale(-1, 1, 1),
       new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false }),
     );
     plane.position.set(cellX(col), 0.036, cellZ(row));
