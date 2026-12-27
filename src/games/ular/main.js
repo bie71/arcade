@@ -1,0 +1,1597 @@
+// ============================================================
+// Ular Tangga 3D — papan 10x10, 1 pemain vs 3 bot.
+// Aturan main 100% dari game.js; file ini cuma rendering Three.js + UI.
+// ============================================================
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { getHighScore, saveHighScore } from '../../shared/storage.js';
+import { createLeaderboard } from '../../shared/leaderboard.js';
+import { createAudio } from '../../shared/audio.js';
+import {
+  SIZE, PLAYERS, LADDERS, SNAKES, rollDice, takeTurn, nextTurn, landOn,
+} from './game.js';
+
+// ============================================================
+// Elemen DOM (HUD tetap HTML di atas canvas)
+// ============================================================
+const boardEl = document.getElementById('board');
+const canvas = document.getElementById('ular-canvas');
+const playersEl = document.getElementById('players');
+const ularLb = createLeaderboard('ular', { mount: document.getElementById('ul-leaderboard') });
+const logEl = document.getElementById('log');
+const diceBtn = document.getElementById('btn-dice');
+const diceFace = document.getElementById('dice-face');
+const diceHint = document.getElementById('dice-hint');
+const turnDot = document.getElementById('turn-dot');
+const turnName = document.getElementById('turn-name');
+const introEl = document.getElementById('intro');
+const overEl = document.getElementById('over');
+const overTitle = document.getElementById('over-title');
+const overDetail = document.getElementById('over-detail');
+const btnSound = document.getElementById('btn-sound');
+const soundLabel = document.getElementById('sound-label');
+const btnStart = document.getElementById('btn-start');
+const btnAgain = document.getElementById('btn-again');
+const btnRestart = document.getElementById('btn-restart');
+const btnPanel = document.getElementById('btn-panel');
+const appEl = document.getElementById('app');
+
+// Pips dadu: indeks 0-8 pada grid 3x3 untuk angka 1-6.
+const DICE_PIPS = {
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8],
+};
+
+// ============================================================
+// State UI
+// ============================================================
+const audio = createAudio();
+let muted = false;
+
+const sfx = new Proxy(audio, {
+  get(target, prop) {
+    const fn = target[prop];
+    return typeof fn === 'function' && !muted ? fn.bind(target) : () => {};
+  },
+});
+
+window.addEventListener('pointerdown', () => sfx.resumeFromGesture(), { capture: true });
+window.addEventListener('keydown', () => sfx.resumeFromGesture(), { capture: true });
+
+let state = null;
+let phase = 'intro'; // intro | roll | anim | over
+let botTimer = 0;
+let diceShuffleTimer = 0;
+let runId = 0;
+
+// ============================================================
+// Koordinat papan 3D
+// Papan 10x10. Kotak n (1..100): baris = floor((n-1)/10) dari bawah,
+// kolom mengikuti boustrophedon (belok kiri-kanan tiap baris).
+// Grup papan diputar X -55° supaya terlihat isometrik seperti ludo.
+// ============================================================
+const CELL = 0.92;
+const TILE = CELL * 0.9;
+const BOARD_SPAN = SIZE * CELL;
+const BOARD_HALF = BOARD_SPAN / 2;
+const TILT_X = THREE.MathUtils.degToRad(-55);
+const TABLE_Y = -4.05;
+
+// Posisi kotak n (1..100) di ruang lokal papan (x kanan+, z ke arah pemain+).
+// Baris 0 (kotak 1-10) di z paling depan (bawah layar), naik ke belakang.
+export function cellRC(n) {
+  const idx = n - 1;
+  const row = Math.floor(idx / SIZE);
+  const col = row % 2 === 0 ? idx % SIZE : SIZE - 1 - (idx % SIZE);
+  return { row, col }; // row 0 = depan (z max), row 9 = belakang
+}
+
+const cellX = (col) => (col - (SIZE - 1) / 2) * CELL;
+const cellZ = (row) => ((SIZE - 1) / 2 - row) * CELL; // row 0 → z positif (depan)
+
+function cellVec(n, y = 0) {
+  if (n <= 0) return new THREE.Vector3(cellX(-0.9), y, cellZ(-0.6)); // area start di luar papan
+  const { row, col } = cellRC(n);
+  return new THREE.Vector3(cellX(col), y, cellZ(row));
+}
+
+// Palet papan.
+const C_TILE_A = new THREE.Color('#e8d8a8');
+const C_TILE_B = new THREE.Color('#b8845a');
+const C_START = new THREE.Color('#6fcf8f');
+const C_END = new THREE.Color('#e8b45a');
+const C_WOOD = new THREE.Color('#2b1a12');
+
+const raycaster = new THREE.Raycaster();
+
+// ============================================================
+// Variabel 3D
+// ============================================================
+let renderer = null;
+let scene = null;
+let camera = null;
+let boardGroup = null;
+let tableMesh = null;
+let tilesMesh = null;
+let pawnGeo = null;
+let ringGeo = null;
+let pawns = []; // [{ mesh, mat, ring, color }]
+let diceGroup = null;
+let diceRestPos = new THREE.Vector3();
+const DICE_YAW = 0.32;
+let diceTextures = [];
+let dustPoints = null;
+let dustBase = null;
+let dustSpeeds = null;
+let dustPhase = null;
+let playerLight = null;
+let pulseRing = null;
+let pulseFx = null;
+
+// Kamera orbit terbatas.
+const ORBIT_TARGET = new THREE.Vector3(0, -1.0, 0.3);
+const ORBIT = {
+  yaw: 0,
+  yawTarget: 0,
+  radius: 19.6,
+  radiusTarget: 19.6,
+  minRadius: 16.8,
+  maxRadius: 22.5,
+  elevation: THREE.MathUtils.degToRad(15),
+  maxYaw: THREE.MathUtils.degToRad(30),
+};
+let dragging = false;
+let dragStartX = 0;
+let dragStartY = 0;
+let dragStartYaw = 0;
+let dragMoved = 0;
+let dragPointerId = -1;
+
+// Animasi tween sederhana.
+const tweens = [];
+let clockTime = 0;
+let lastFrame = 0;
+let rafId = 0;
+let timeScale = 1;
+let disposed = false;
+let resizeObserver = null;
+
+const AXIS_Y = new THREE.Vector3(0, 1, 0);
+const DICE_FACE_QUAT = {
+  1: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2),
+  2: new THREE.Quaternion(),
+  3: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2),
+  4: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2),
+  5: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI),
+  6: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -Math.PI / 2),
+};
+
+const easeOutCubic = (k) => 1 - Math.pow(1 - k, 3);
+
+// ============================================================
+// Tween & efek
+// ============================================================
+function tween(duration, update, done) {
+  return new Promise((resolve) => {
+    const item = { t: 0, duration, update, done, resolve, cancelled: false };
+    tweens.push(item);
+  });
+}
+
+// Fallback tick: rAF berhenti di tab background, padahal giliran bot menunggu
+// promise tween selesai — tanpa ini game nyangkut kalau tab tidak aktif.
+const tweenFallback = setInterval(() => {
+  if (disposed) {
+    clearInterval(tweenFallback);
+    return;
+  }
+  if (tweens.length === 0) return;
+  const now = performance.now();
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastFrame) / 1000)) * timeScale;
+  lastFrame = now;
+  updateTweens(dt * 1000);
+}, 50);
+
+function cancelTweens() {
+  for (const item of tweens) {
+    item.cancelled = true;
+    item.resolve(false);
+  }
+  tweens.length = 0;
+}
+
+function updateTweens(dt) {
+  for (let i = tweens.length - 1; i >= 0; i--) {
+    const item = tweens[i];
+    if (item.cancelled) continue;
+    item.t += dt;
+    const k = item.duration > 0 ? Math.min(1, item.t / item.duration) : 1;
+    item.update(k);
+    if (k >= 1) {
+      tweens.splice(i, 1);
+      if (item.done) item.done();
+      item.resolve(true);
+    }
+  }
+}
+
+// ============================================================
+// Tekstur prosedural (kayu meja, muka dadu, partikel debu)
+// ============================================================
+function makeWoodTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const g = c.getContext('2d');
+  const grad = g.createLinearGradient(0, 0, 512, 512);
+  grad.addColorStop(0, '#2a1a12');
+  grad.addColorStop(0.5, '#1f130d');
+  grad.addColorStop(1, '#2c1b13');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 512, 512);
+
+  for (let i = 0; i < 70; i++) {
+    const y0 = (i / 70) * 512 + Math.sin(i * 1.7) * 6;
+    g.strokeStyle = i % 3 === 0 ? 'rgba(92, 58, 38, 0.34)' : 'rgba(10, 6, 4, 0.32)';
+    g.lineWidth = 1 + (i % 4) * 0.6;
+    g.beginPath();
+    for (let x = 0; x <= 512; x += 16) {
+      const y = y0 + Math.sin(x * 0.012 + i * 0.6) * 7 + Math.sin(x * 0.03 + i) * 2;
+      if (x === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+  for (let i = 0; i < 4; i++) {
+    const cx = 80 + i * 118;
+    const cy = 120 + ((i * 97) % 280);
+    const rg = g.createRadialGradient(cx, cy, 2, cx, cy, 46);
+    rg.addColorStop(0, 'rgba(8, 5, 3, 0.5)');
+    rg.addColorStop(0.55, 'rgba(70, 42, 26, 0.28)');
+    rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    g.fillStyle = rg;
+    g.beginPath();
+    g.ellipse(cx, cy, 46, 22, 0.2, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(4, 3);
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function makeDiceTexture(value) {
+  const size = 128;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const g = c.getContext('2d');
+
+  g.fillStyle = '#20140f';
+  g.fillRect(0, 0, size, size);
+  const r = 20;
+  g.fillStyle = '#f4efe2';
+  g.beginPath();
+  g.moveTo(6 + r, 6);
+  g.arcTo(122, 6, 122, 122, r);
+  g.arcTo(122, 122, 6, 122, r);
+  g.arcTo(6, 122, 6, 6, r);
+  g.arcTo(6, 6, 122, 6, r);
+  g.closePath();
+  g.fill();
+
+  g.strokeStyle = 'rgba(255, 255, 255, 0.75)';
+  g.lineWidth = 3;
+  g.stroke();
+
+  const inner = g.createRadialGradient(64, 56, 8, 64, 64, 86);
+  inner.addColorStop(0, 'rgba(255, 255, 255, 0.35)');
+  inner.addColorStop(1, 'rgba(160, 130, 90, 0.12)');
+  g.fillStyle = inner;
+  g.fill();
+
+  for (const p of DICE_PIPS[value]) {
+    const col = p % 3;
+    const row = Math.floor(p / 3);
+    const x = 32 + col * 32;
+    const y = 32 + row * 32;
+    g.fillStyle = '#18212e';
+    g.beginPath();
+    g.arc(x, y, 9, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = 'rgba(255, 255, 255, 0.25)';
+    g.beginPath();
+    g.arc(x - 2.5, y - 2.5, 2.6, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function makeBgTexture() {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 1024;
+  const g = c.getContext('2d');
+
+  const grad = g.createLinearGradient(0, 0, 0, 1024);
+  grad.addColorStop(0, '#050716');
+  grad.addColorStop(0.5, '#0a0f2e');
+  grad.addColorStop(1, '#12082a');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 1024, 1024);
+
+  const nebulae = [
+    [260, 300, 340, 'rgba(88, 60, 200, 0.20)'],
+    [720, 220, 300, 'rgba(40, 90, 220, 0.16)'],
+    [520, 640, 380, 'rgba(150, 50, 180, 0.12)'],
+    [140, 760, 260, 'rgba(30, 140, 200, 0.10)'],
+  ];
+  for (const [x, y, r, col] of nebulae) {
+    const rg = g.createRadialGradient(x, y, 0, x, y, r);
+    rg.addColorStop(0, col);
+    rg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    g.fillStyle = rg;
+    g.fillRect(0, 0, 1024, 1024);
+  }
+
+  for (let i = 0; i < 320; i++) {
+    const x = Math.random() * 1024;
+    const y = Math.random() * 1024;
+    const r = Math.random() * 1.4 + 0.3;
+    const a = 0.3 + Math.random() * 0.6;
+    g.fillStyle = `rgba(200, 220, 255, ${a})`;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+  }
+  for (let i = 0; i < 14; i++) {
+    const x = Math.random() * 1024;
+    const y = Math.random() * 700;
+    const r = 2 + Math.random() * 2.5;
+    const rg = g.createRadialGradient(x, y, 0, x, y, r * 4);
+    rg.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+    rg.addColorStop(0.3, 'rgba(180, 210, 255, 0.5)');
+    rg.addColorStop(1, 'rgba(180, 210, 255, 0)');
+    g.fillStyle = rg;
+    g.fillRect(x - r * 4, y - r * 4, r * 8, r * 8);
+    g.strokeStyle = 'rgba(220, 235, 255, 0.55)';
+    g.lineWidth = 0.8;
+    g.beginPath();
+    g.moveTo(x - r * 3.5, y);
+    g.lineTo(x + r * 3.5, y);
+    g.moveTo(x, y - r * 3.5);
+    g.lineTo(x, y + r * 3.5);
+    g.stroke();
+  }
+
+  for (let i = 0; i < 5; i++) {
+    const x = Math.random() * 900;
+    const y = Math.random() * 400;
+    const len = 40 + Math.random() * 70;
+    const lg = g.createLinearGradient(x, y, x + len, y + len * 0.35);
+    lg.addColorStop(0, 'rgba(255, 255, 255, 0)');
+    lg.addColorStop(0.7, 'rgba(200, 225, 255, 0.5)');
+    lg.addColorStop(1, 'rgba(255, 255, 255, 0.9)');
+    g.strokeStyle = lg;
+    g.lineWidth = 1.1;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + len, y + len * 0.35);
+    g.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeDustTexture() {
+  const c = document.createElement('canvas');
+  c.width = 32;
+  c.height = 32;
+  const g = c.getContext('2d');
+  const rg = g.createRadialGradient(16, 16, 0, 16, 16, 16);
+  rg.addColorStop(0, 'rgba(255, 240, 214, 1)');
+  rg.addColorStop(0.4, 'rgba(255, 226, 180, 0.5)');
+  rg.addColorStop(1, 'rgba(255, 226, 180, 0)');
+  g.fillStyle = rg;
+  g.fillRect(0, 0, 32, 32);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// ============================================================
+// Papan 3D: 10x10 sel digabung jadi satu geometry + ular & tangga
+// ============================================================
+function pushColored(geoms, geom, color) {
+  const count = geom.attributes.position.count;
+  const arr = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    arr[i * 3] = color.r;
+    arr[i * 3 + 1] = color.g;
+    arr[i * 3 + 2] = color.b;
+  }
+  geom.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+  geoms.push(geom);
+}
+
+function pushBox(geoms, x, topY, z, w, h, d, color) {
+  const geom = new THREE.BoxGeometry(w, h, d);
+  geom.translate(x, topY - h / 2, z);
+  pushColored(geoms, geom, color);
+}
+
+function buildBoardMesh() {
+  const group = new THREE.Group();
+  group.rotation.x = TILT_X;
+
+  const geoms = [];
+
+  // 100 sel, warna bergantian; start hijau, kotak 100 emas.
+  for (let n = 1; n <= 100; n++) {
+    const { row, col } = cellRC(n);
+    let colr;
+    if (n === 1) colr = C_START;
+    else if (n === 100) colr = C_END;
+    else colr = (row + col) % 2 === 0 ? C_TILE_A : C_TILE_B;
+    pushBox(geoms, cellX(col), 0, cellZ(row), TILE, 0.07, TILE, colr);
+  }
+
+  const merged = mergeGeometries(geoms, false);
+  for (const g of geoms) g.dispose();
+  const tileMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.62,
+    metalness: 0.06,
+  });
+  tilesMesh = new THREE.Mesh(merged, tileMat);
+  tilesMesh.receiveShadow = true;
+  tilesMesh.name = 'ular-tiles';
+  group.add(tilesMesh);
+
+  // Rangka kayu + pita neon amber di tepi papan.
+  const slab = new THREE.Mesh(
+    new THREE.BoxGeometry(BOARD_SPAN + 0.42, 0.42, BOARD_SPAN + 0.42),
+    new THREE.MeshStandardMaterial({ color: '#2b1a12', roughness: 0.58, metalness: 0.22 }),
+  );
+  slab.position.y = -0.085 - 0.21;
+  slab.castShadow = true;
+  slab.receiveShadow = true;
+  group.add(slab);
+
+  const neonMat = new THREE.MeshBasicMaterial({
+    color: '#ffb15c',
+    transparent: true,
+    opacity: 0.8,
+    toneMapped: false,
+  });
+  const edge = BOARD_HALF + 0.21;
+  const stripDefs = [
+    [0, -edge, BOARD_SPAN + 0.5, 0.045],
+    [0, edge, BOARD_SPAN + 0.5, 0.045],
+    [-edge, 0, 0.045, BOARD_SPAN + 0.5],
+    [edge, 0, 0.045, BOARD_SPAN + 0.5],
+  ];
+  for (const [x, z, sx, sz] of stripDefs) {
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.035, sz), neonMat);
+    strip.position.set(x, -0.075, z);
+    group.add(strip);
+  }
+
+  // 4 sudut emas kecil.
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: '#ffb15c',
+    roughness: 0.3,
+    metalness: 0.85,
+    emissive: '#3a1f08',
+    emissiveIntensity: 0.4,
+  });
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const stud = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 10), goldMat);
+      stud.position.set(sx * (edge - 0.02), -0.06, sz * (edge - 0.02));
+      group.add(stud);
+    }
+  }
+
+  return group;
+}
+
+// ============================================================
+// Ular 3D: TubeGeometry kurva S dari kotak ekor ke kepala.
+// ============================================================
+function buildSnakeMeshes(group) {
+  const snakeMat = new THREE.MeshStandardMaterial({
+    color: '#4fae6a',
+    roughness: 0.42,
+    metalness: 0.12,
+    emissive: '#1a4028',
+    emissiveIntensity: 0.25,
+  });
+  const headMat = new THREE.MeshStandardMaterial({
+    color: '#5fc47c',
+    roughness: 0.35,
+    metalness: 0.15,
+  });
+
+  for (const [from, to] of SNAKES) {
+    const a = cellVec(from);
+    const b = cellVec(to);
+    const mid = a.clone().add(b).multiplyScalar(0.5);
+    // Lengkung S sederhana: offset lateral + angkat sedikit.
+    const dir = b.clone().sub(a);
+    const len = dir.length();
+    const side = new THREE.Vector3(-dir.z, 0, dir.x).normalize();
+    mid.add(side.multiplyScalar(len * 0.22));
+    mid.y += 0.22;
+    const curve = new THREE.CatmullRomCurve3([a, mid, b]);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 26, 0.13, 8, false), snakeMat);
+    tube.castShadow = true;
+    group.add(tube);
+
+    // Kepala di kotak ekor (from).
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 16, 12), headMat);
+    head.position.copy(a);
+    head.position.y += 0.06;
+    head.castShadow = true;
+    group.add(head);
+    // Mata.
+    const eyeMat = new THREE.MeshBasicMaterial({ color: '#101812' });
+    const eyeGeo = new THREE.SphereGeometry(0.035, 8, 6);
+    for (const sx of [-1, 1]) {
+      const eye = new THREE.Mesh(eyeGeo, eyeMat);
+      eye.position.copy(a);
+      eye.position.y += 0.12;
+      eye.position.x += sx * 0.09;
+      group.add(eye);
+    }
+  }
+}
+
+// ============================================================
+// Tangga 3D: 2 batang sejajar + anak tangga, dari kotak bawah ke atas.
+// ============================================================
+function buildLadderMeshes(group) {
+  const railMat = new THREE.MeshStandardMaterial({
+    color: '#d8b06a',
+    roughness: 0.5,
+    metalness: 0.35,
+  });
+  const stepMat = new THREE.MeshStandardMaterial({
+    color: '#c49a52',
+    roughness: 0.55,
+    metalness: 0.25,
+  });
+
+  for (const [from, to] of LADDERS) {
+    const a = cellVec(from);
+    const b = cellVec(to);
+    const dir = b.clone().sub(a);
+    const len = dir.length();
+    const side = new THREE.Vector3(-dir.z, 0, dir.x).normalize().multiplyScalar(0.16);
+
+    for (const s of [-1, 1]) {
+      const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, len + 0.1, 8), railMat);
+      rail.position.copy(a).add(b).multiplyScalar(0.5).add(side.clone().multiplyScalar(s));
+      rail.position.y += 0.16;
+      rail.quaternion.setFromUnitVectors(
+        new THREE.Vector3(0, 1, 0),
+        dir.clone().normalize(),
+      );
+      rail.castShadow = true;
+      group.add(rail);
+    }
+
+    const steps = Math.max(3, Math.round(len / 0.34));
+    for (let i = 0; i <= steps; i++) {
+      const p = i / steps;
+      const pos = a.clone().lerp(b, p);
+      pos.y += 0.14;
+      const step = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.035, 0.09), stepMat);
+      step.position.copy(pos);
+      step.lookAt(pos.clone().add(dir));
+      step.castShadow = true;
+      group.add(step);
+    }
+  }
+}
+
+// ============================================================
+// Pion 3D: alas bulat + batang kerucut + bola kepala (tinggi ~0.3)
+// ============================================================
+function buildPawnGeometry() {
+  const base = new THREE.CylinderGeometry(0.175, 0.21, 0.05, 24).translate(0, 0.025, 0);
+  const baseRing = new THREE.TorusGeometry(0.19, 0.014, 10, 28)
+    .rotateX(Math.PI / 2)
+    .translate(0, 0.05, 0);
+  const lowerBody = new THREE.CylinderGeometry(0.085, 0.165, 0.1, 24).translate(0, 0.1, 0);
+  const upperBody = new THREE.CylinderGeometry(0.052, 0.088, 0.09, 24).translate(0, 0.195, 0);
+  const collar = new THREE.TorusGeometry(0.072, 0.02, 10, 24)
+    .rotateX(Math.PI / 2)
+    .translate(0, 0.243, 0);
+  const neck = new THREE.CylinderGeometry(0.03, 0.045, 0.035, 16).translate(0, 0.262, 0);
+  const head = new THREE.SphereGeometry(0.082, 20, 16).translate(0, 0.315, 0);
+  const merged = mergeGeometries(
+    [base, baseRing, lowerBody, upperBody, collar, neck, head],
+    false,
+  );
+  for (const g of [base, baseRing, lowerBody, upperBody, collar, neck, head]) g.dispose();
+  return merged;
+}
+
+// Pajangan pion warna-warni di papan saat layar intro.
+let attractGroup = null;
+function buildAttractPawns() {
+  if (!boardGroup || attractGroup) return;
+  attractGroup = new THREE.Group();
+  attractGroup.name = 'attract-pawns';
+  PLAYERS.forEach((player, i) => {
+    const mat = new THREE.MeshStandardMaterial({
+      color: player.color,
+      roughness: 0.22,
+      metalness: 0.25,
+      emissive: player.color,
+      emissiveIntensity: 0.08,
+    });
+    const mesh = new THREE.Mesh(pawnGeo, mat);
+    mesh.castShadow = true;
+    // Barisan di depan papan (area start).
+    mesh.position.copy(cellVec(0)).add(new THREE.Vector3((i - 1.5) * 0.55, 0, -0.4));
+    attractGroup.add(mesh);
+  });
+  boardGroup.add(attractGroup);
+}
+
+function clearAttractPawns() {
+  if (!attractGroup || !boardGroup) return;
+  boardGroup.remove(attractGroup);
+  attractGroup.traverse((obj) => {
+    if (obj.material) obj.material.dispose();
+  });
+  attractGroup = null;
+}
+
+function buildPawns() {
+  clearAttractPawns();
+  for (const p of pawns) {
+    boardGroup.remove(p.mesh);
+    p.mat.dispose();
+    p.ring.material.dispose();
+  }
+  pawns = [];
+
+  PLAYERS.forEach((player, pi) => {
+    const mat = new THREE.MeshStandardMaterial({
+      color: player.color,
+      roughness: 0.22,
+      metalness: 0.25,
+      emissive: player.color,
+      emissiveIntensity: 0.06,
+    });
+    const mesh = new THREE.Mesh(pawnGeo, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = false;
+    mesh.userData = { pi };
+
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: player.color,
+      transparent: true,
+      opacity: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.position.y = 0.008;
+    ring.visible = false;
+    ring.renderOrder = 2;
+    mesh.add(ring);
+
+    boardGroup.add(mesh);
+    pawns[pi] = { mesh, mat, ring, color: player.color };
+  });
+}
+
+// Tempatkan pion sesuai state (posisi 0 = area start di luar papan).
+function snapPawns() {
+  if (!state || !boardGroup) return;
+  PLAYERS.forEach((_, pi) => {
+    const entry = pawns[pi];
+    if (!entry) return;
+    const pos = state.pos[pi];
+    const v = pos <= 0
+      ? cellVec(0).add(new THREE.Vector3((pi - 1.5) * 0.55, 0, -0.4))
+      : cellVec(pos);
+    entry.mesh.position.copy(v);
+    entry.mesh.rotation.set(0, 0, 0);
+    entry.mesh.scale.setScalar(1);
+  });
+}
+
+function highlightActive(on) {
+  for (let pi = 0; pi < pawns.length; pi++) {
+    const entry = pawns[pi];
+    if (!entry) continue;
+    const active = on && state && pi === state.turn;
+    entry.ring.visible = !!active;
+    if (!active) entry.mat.emissiveIntensity = 0.06;
+    else entry.mat.emissiveIntensity = 0.22;
+  }
+}
+
+// ============================================================
+// Scene: ruangan arcade gelap, meja kayu, lampu, debu
+// ============================================================
+function buildScene() {
+  renderer = new THREE.WebGLRenderer({
+    canvas,
+    antialias: true,
+    alpha: false,
+    powerPreference: 'high-performance',
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.12;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+  scene = new THREE.Scene();
+  scene.background = makeBgTexture();
+  scene.fog = new THREE.Fog('#0a0f2e', 26, 58);
+
+  camera = new THREE.PerspectiveCamera(38, 1, 0.1, 120);
+
+  // ---------- Meja kayu gelap ----------
+  const woodTex = makeWoodTexture();
+  diceTextures.push(woodTex);
+  const tableMat = new THREE.MeshStandardMaterial({
+    map: woodTex,
+    color: '#8a6a52',
+    roughness: 0.82,
+    metalness: 0.04,
+  });
+  tableMesh = new THREE.Mesh(new THREE.PlaneGeometry(90, 70), tableMat);
+  tableMesh.rotation.x = -Math.PI / 2;
+  tableMesh.position.set(0, TABLE_Y, 4);
+  tableMesh.receiveShadow = true;
+  scene.add(tableMesh);
+
+  // ---------- Papan ----------
+  pawnGeo = buildPawnGeometry();
+  ringGeo = new THREE.RingGeometry(0.205, 0.27, 36).rotateX(-Math.PI / 2);
+  boardGroup = buildBoardMesh();
+  buildSnakeMeshes(boardGroup);
+  buildLadderMeshes(boardGroup);
+  scene.add(boardGroup);
+
+  const plinth = new THREE.Mesh(
+    new THREE.BoxGeometry(BOARD_SPAN * 0.72, 0.12, BOARD_SPAN * 0.72),
+    new THREE.MeshStandardMaterial({ color: '#1a110c', roughness: 0.7, metalness: 0.15 }),
+  );
+  plinth.position.set(0, TABLE_Y + 0.06, 0.5);
+  plinth.receiveShadow = true;
+  plinth.castShadow = true;
+  scene.add(plinth);
+
+  // ---------- Dadu 3D ----------
+  diceGroup = new THREE.Group();
+  const diceMats = [1, 6, 2, 5, 3, 4].map((value) => {
+    const tex = makeDiceTexture(value);
+    diceTextures.push(tex);
+    return new THREE.MeshStandardMaterial({
+      map: tex,
+      roughness: 0.34,
+      metalness: 0.08,
+    });
+  });
+  const diceMesh = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.64, 0.64), [
+    diceMats[0],
+    diceMats[1],
+    diceMats[2],
+    diceMats[3],
+    diceMats[4],
+    diceMats[5],
+  ]);
+  diceMesh.castShadow = true;
+  diceGroup.add(diceMesh);
+  diceRestPos.set(-3.25, TABLE_Y + 0.4, -3.75);
+  diceGroup.position.copy(diceRestPos);
+  diceGroup.quaternion
+    .setFromAxisAngle(AXIS_Y, DICE_YAW)
+    .multiply(DICE_FACE_QUAT[2]);
+  scene.add(diceGroup);
+
+  // ---------- Pencahayaan ----------
+  const ambient = new THREE.AmbientLight('#7086b3', 0.55);
+  scene.add(ambient);
+
+  const hemi = new THREE.HemisphereLight('#3b4f7a', '#2a170f', 0.42);
+  scene.add(hemi);
+
+  const keyLight = new THREE.DirectionalLight('#fff0d2', 2.1);
+  keyLight.position.set(7.5, 13, -9.5);
+  keyLight.target.position.set(0, -0.4, 0.2);
+  keyLight.castShadow = true;
+  keyLight.shadow.mapSize.set(1024, 1024);
+  keyLight.shadow.camera.near = 1;
+  keyLight.shadow.camera.far = 42;
+  keyLight.shadow.camera.left = -8.5;
+  keyLight.shadow.camera.right = 8.5;
+  keyLight.shadow.camera.top = 8.5;
+  keyLight.shadow.camera.bottom = -8.5;
+  keyLight.shadow.bias = -0.0006;
+  keyLight.shadow.normalBias = 0.02;
+  keyLight.shadow.radius = 3;
+  scene.add(keyLight);
+  scene.add(keyLight.target);
+
+  const spotLight = new THREE.SpotLight('#ffb15c', 320, 42, 0.62, 0.75, 1.6);
+  spotLight.position.set(0.5, 11.5, -2.5);
+  spotLight.target.position.set(0, -0.6, 0.2);
+  scene.add(spotLight);
+  scene.add(spotLight.target);
+
+  playerLight = new THREE.PointLight('#e4584d', 38, 16, 2);
+  playerLight.position.set(0, 0.8, -5.6);
+  scene.add(playerLight);
+
+  const rim = new THREE.PointLight('#35f2ff', 46, 26, 2);
+  rim.position.set(-7.5, 3.2, 6.5);
+  scene.add(rim);
+  const rimWarm = new THREE.PointLight('#ff9a4d', 26, 22, 2);
+  rimWarm.position.set(7.8, 1.6, 4.5);
+  scene.add(rimWarm);
+
+  // ---------- Partikel debu halus ----------
+  const DUST_COUNT = 170;
+  const dustPos = new Float32Array(DUST_COUNT * 3);
+  dustBase = new Float32Array(DUST_COUNT * 3);
+  dustSpeeds = new Float32Array(DUST_COUNT);
+  dustPhase = new Float32Array(DUST_COUNT);
+  for (let i = 0; i < DUST_COUNT; i++) {
+    const x = (Math.random() - 0.5) * 24;
+    const y = TABLE_Y + 0.2 + Math.random() * 12.5;
+    const z = -9 + Math.random() * 21;
+    dustBase[i * 3] = x;
+    dustBase[i * 3 + 1] = y;
+    dustBase[i * 3 + 2] = z;
+    dustPos[i * 3] = x;
+    dustPos[i * 3 + 1] = y;
+    dustPos[i * 3 + 2] = z;
+    dustSpeeds[i] = 0.06 + Math.random() * 0.16;
+    dustPhase[i] = Math.random() * Math.PI * 2;
+  }
+  const dustGeo = new THREE.BufferGeometry();
+  dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+  const dustTex = makeDustTexture();
+  diceTextures.push(dustTex);
+  const dustMat = new THREE.PointsMaterial({
+    map: dustTex,
+    color: '#ffe2b8',
+    size: 0.13,
+    sizeAttenuation: true,
+    transparent: true,
+    opacity: 0.55,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  dustPoints = new THREE.Points(dustGeo, dustMat);
+  dustPoints.frustumCulled = false;
+  scene.add(dustPoints);
+
+  // ---------- Efek ring saat naik/turun ----------
+  const pulseMat = new THREE.MeshBasicMaterial({
+    color: '#ffffff',
+    transparent: true,
+    opacity: 0,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    toneMapped: false,
+  });
+  pulseRing = new THREE.Mesh(new THREE.RingGeometry(0.32, 0.44, 40).rotateX(-Math.PI / 2), pulseMat);
+  pulseRing.visible = false;
+  pulseRing.position.y = 0.03;
+  boardGroup.add(pulseRing);
+
+  updateCamera(0);
+  handleResize();
+}
+
+// ---------- Event resize & cleanup ----------
+function handleResize() {
+  if (!renderer || !camera || disposed) return;
+  const w = Math.max(1, boardEl.clientWidth);
+  const h = Math.max(1, boardEl.clientHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.fov = w / h < 0.95 ? 42 : 38;
+  camera.updateProjectionMatrix();
+}
+
+function updateCamera(dt) {
+  if (!camera) return;
+  const smooth = dt > 0 ? 1 - Math.exp(-dt * 9) : 1;
+  ORBIT.yaw += (ORBIT.yawTarget - ORBIT.yaw) * smooth;
+  ORBIT.radius += (ORBIT.radiusTarget - ORBIT.radius) * smooth;
+
+  const ce = Math.cos(ORBIT.elevation);
+  const se = Math.sin(ORBIT.elevation);
+  camera.position.set(
+    ORBIT_TARGET.x + ORBIT.radius * ce * Math.sin(ORBIT.yaw),
+    ORBIT_TARGET.y + ORBIT.radius * se,
+    ORBIT_TARGET.z - ORBIT.radius * ce * Math.cos(ORBIT.yaw),
+  );
+  camera.lookAt(ORBIT_TARGET);
+}
+
+// ============================================================
+// Kontrol kamera (orbit terbatas + zoom)
+// ============================================================
+function onPointerDown(ev) {
+  if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+  dragging = true;
+  dragPointerId = ev.pointerId;
+  dragStartX = ev.clientX;
+  dragStartY = ev.clientY;
+  dragStartYaw = ORBIT.yawTarget;
+  dragMoved = 0;
+  try {
+    canvas.setPointerCapture(ev.pointerId);
+  } catch {
+    /* pointer capture opsional */
+  }
+}
+
+function onPointerMove(ev) {
+  if (dragging && ev.pointerId === dragPointerId) {
+    const dx = ev.clientX - dragStartX;
+    const dy = ev.clientY - dragStartY;
+    dragMoved = Math.max(dragMoved, Math.hypot(dx, dy));
+    ORBIT.yawTarget = THREE.MathUtils.clamp(
+      dragStartYaw - dx * 0.0055,
+      -ORBIT.maxYaw,
+      ORBIT.maxYaw,
+    );
+  }
+}
+
+function onPointerUp(ev) {
+  if (!dragging || ev.pointerId !== dragPointerId) return;
+  dragging = false;
+  dragPointerId = -1;
+  try {
+    canvas.releasePointerCapture(ev.pointerId);
+  } catch {
+    /* pointer capture opsional */
+  }
+}
+
+function onWheel(ev) {
+  ev.preventDefault();
+  ORBIT.radiusTarget = THREE.MathUtils.clamp(
+    ORBIT.radiusTarget + ev.deltaY * 0.008,
+    ORBIT.minRadius,
+    ORBIT.maxRadius,
+  );
+}
+
+function bindPointerControls() {
+  canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('pointermove', onPointerMove);
+  canvas.addEventListener('pointerup', onPointerUp);
+  canvas.addEventListener('pointercancel', onPointerUp);
+  canvas.addEventListener('wheel', onWheel, { passive: false });
+}
+
+// ============================================================
+// Efek visual: pulse ring, debu
+// ============================================================
+function triggerPulse(pos, color) {
+  if (!pulseRing) return;
+  pulseFx = { t: 0, duration: 0.5 };
+  pulseRing.position.set(pos.x, 0.03, pos.z);
+  pulseRing.material.color.set(color);
+  pulseRing.visible = true;
+}
+
+function updateSceneFx(dt) {
+  // Ring pulse.
+  if (pulseFx) {
+    pulseFx.t += dt;
+    const k = Math.min(1, pulseFx.t / pulseFx.duration);
+    pulseRing.material.opacity = 0.9 * (1 - k);
+    pulseRing.scale.setScalar(1 + k * 2.2);
+    if (k >= 1) {
+      pulseRing.visible = false;
+      pulseFx = null;
+    }
+  }
+
+  // Debu melayang pelan.
+  if (dustPoints) {
+    const posAttr = dustPoints.geometry.attributes.position;
+    const arr = posAttr.array;
+    for (let i = 0; i < dustSpeeds.length; i++) {
+      const s = dustSpeeds[i];
+      arr[i * 3] = dustBase[i * 3] + Math.sin(clockTime * s * 4 + dustPhase[i]) * 0.6;
+      arr[i * 3 + 1] = dustBase[i * 3 + 1] + Math.sin(clockTime * s * 3 + dustPhase[i] * 1.3) * 0.4;
+      arr[i * 3 + 2] = dustBase[i * 3 + 2] + Math.cos(clockTime * s * 3.4 + dustPhase[i] * 0.7) * 0.6;
+    }
+    posAttr.needsUpdate = true;
+  }
+}
+
+// ============================================================
+// Loop utama
+// ============================================================
+function tick(now) {
+  if (disposed) return;
+  rafId = requestAnimationFrame(tick);
+  const rawDt = Math.max(0.001, (now - lastFrame) / 1000);
+  const dt = Math.min(0.05, rawDt) * timeScale;
+  lastFrame = now;
+  clockTime += dt;
+
+  updateTweens(dt * 1000);
+  updateCamera(dt);
+  updateSceneFx(dt);
+
+  if (renderer && scene && camera) renderer.render(scene, camera);
+}
+
+// ============================================================
+// Animasi pion
+// ============================================================
+function squashPawn(entry, amount = 0.2, dur = 120) {
+  const mesh = entry.mesh;
+  tween(
+    dur,
+    (k) => {
+      const s = Math.sin(Math.PI * k);
+      mesh.scale.set(1 + s * amount * 0.55, 1 - s * amount, 1 + s * amount * 0.55);
+    },
+    () => {
+      mesh.scale.setScalar(1);
+    },
+  );
+}
+
+async function hopPawn(entry, to, dur = 150, height = 0.3) {
+  const mesh = entry.mesh;
+  const from = mesh.position.clone();
+  const ok = await tween(dur, (k) => {
+    mesh.position.lerpVectors(from, to, k);
+    mesh.position.y = Math.sin(Math.PI * k) * height;
+    mesh.rotation.x = Math.sin(Math.PI * k) * 0.3;
+  });
+  if (!ok) {
+    mesh.rotation.x = 0;
+    return false;
+  }
+  mesh.rotation.x = 0;
+  mesh.position.copy(to);
+  squashPawn(entry, 0.18, 110);
+  return true;
+}
+
+// Lompat sel per sel dari `from` ke `to` (bisa naik/turun baris).
+async function animateSteps(entry, from, to) {
+  if (to <= 0) {
+    // kembali ke area start
+    const v = cellVec(0).add(new THREE.Vector3((PLAYERS.indexOfColor?.(entry.color) ?? 0) * 0, 0, -0.4));
+    return hopPawn(entry, v, 320, 0.5);
+  }
+  const step = from < to ? 1 : -1;
+  for (let n = from + step; ; n += step) {
+    const done = n === to;
+    const ok = await hopPawn(entry, cellVec(n), 130, 0.3);
+    if (!ok) return false;
+    if (done) break;
+  }
+  return true;
+}
+
+// Pion pemenang melompat-lompat terus sampai game diulang.
+async function bounceWinner(entry, myId) {
+  const mesh = entry.mesh;
+  const baseY = mesh.position.y;
+  while (myId === runId && phase === 'over') {
+    const ok = await tween(480, (k) => {
+      mesh.position.y = Math.sin(Math.PI * k) * 0.42;
+    });
+    mesh.position.y = baseY;
+    if (!ok || myId !== runId) break;
+  }
+  mesh.position.y = baseY;
+}
+
+// ============================================================
+// Animasi dadu 3D (~600ms)
+// ============================================================
+async function rollDice3D(value, dur = 600) {
+  if (!diceGroup) return false;
+  const from = diceRestPos.clone();
+  const restQ = new THREE.Quaternion()
+    .setFromAxisAngle(AXIS_Y, DICE_YAW)
+    .multiply(DICE_FACE_QUAT[value]);
+  const axis = new THREE.Vector3(Math.random() * 0.9 - 0.45, 1, Math.random() * 0.9 - 0.45).normalize();
+  const turns = Math.PI * 2 * (2.2 + Math.random() * 1.8);
+  const driftX = (Math.random() - 0.5) * 0.55;
+  const driftZ = (Math.random() - 0.5) * 0.4;
+  const spin = new THREE.Quaternion();
+
+  const settle = () => {
+    diceGroup.position.copy(from);
+    diceGroup.quaternion.copy(restQ);
+    diceGroup.scale.setScalar(1);
+  };
+
+  const ok = await tween(dur, (k) => {
+    const e = k;
+    diceGroup.position.set(
+      from.x + Math.sin(e * Math.PI) * driftX,
+      from.y + Math.abs(Math.sin(e * Math.PI * 2)) * 0.9,
+      from.z + Math.sin(e * Math.PI) * driftZ,
+    );
+    spin.setFromAxisAngle(axis, turns * e);
+    diceGroup.quaternion.copy(spin).multiply(restQ);
+    const squash = 1 - Math.sin(Math.PI * Math.min(1, e * 1.15)) * 0.12;
+    diceGroup.scale.set(squash, 2 - squash, squash);
+  });
+  if (!ok) return false;
+  settle();
+  return true;
+}
+
+// ============================================================
+// UI & alur permainan
+// ============================================================
+function renderPlayers() {
+  playersEl.replaceChildren(
+    ...PLAYERS.map((player, i) => {
+      const row = document.createElement('div');
+      row.className = 'ul-player' + (state && i === state.turn ? ' ul-player--active' : '');
+      const dot = document.createElement('span');
+      dot.className = 'ul-player__dot';
+      dot.style.background = player.color;
+      const name = document.createElement('span');
+      name.className = 'ul-player__name';
+      name.textContent = player.name;
+      const info = document.createElement('span');
+      info.className = 'ul-player__info';
+      info.textContent = state ? `kotak ${state.pos[i]}` : 'kotak 0';
+      row.append(dot, name, info);
+      if (player.isBot) {
+        const tag = document.createElement('span');
+        tag.className = 'ul-player__tag';
+        tag.textContent = 'Bot';
+        row.appendChild(tag);
+      }
+      return row;
+    }),
+  );
+}
+
+function addLog(html) {
+  const li = document.createElement('li');
+  li.innerHTML = html;
+  logEl.prepend(li);
+  while (logEl.children.length > 40) logEl.lastChild.remove();
+}
+
+function colorName(i) {
+  return `<b>${PLAYERS[i].name}</b>`;
+}
+
+function stopDiceShuffle() {
+  if (diceShuffleTimer) {
+    clearInterval(diceShuffleTimer);
+    diceShuffleTimer = 0;
+  }
+  diceBtn.classList.remove('ul-dice--rolling');
+}
+
+function resetDiceMesh() {
+  if (!diceGroup) return;
+  diceGroup.position.copy(diceRestPos);
+  diceGroup.scale.setScalar(1);
+  diceGroup.quaternion.setFromAxisAngle(AXIS_Y, DICE_YAW).multiply(DICE_FACE_QUAT[2]);
+}
+
+function startGame() {
+  introEl.hidden = true;
+  overEl.hidden = true;
+  clearTimeout(botTimer);
+  stopDiceShuffle();
+  cancelTweens();
+  runId += 1;
+  pulseFx = null;
+  if (pulseRing) pulseRing.visible = false;
+
+  state = {
+    pos: [0, 0, 0, 0],
+    turn: 0,
+    winner: null,
+  };
+  phase = 'roll';
+  ORBIT.yaw = 0;
+  ORBIT.yawTarget = 0;
+  ORBIT.radius = 19.6;
+  ORBIT.radiusTarget = 19.6;
+  resetDiceMesh();
+
+  buildPawns();
+  snapPawns();
+  highlightActive(false);
+  renderPlayers();
+  updateTurn();
+  addLog('Permainan dimulai. Semoga hoki!');
+  setDiceEnabled(!PLAYERS[state.turn].isBot);
+  maybeBotRoll();
+}
+
+function setDiceEnabled(enabled) {
+  diceBtn.disabled = !enabled;
+}
+
+function updateTurn() {
+  const player = PLAYERS[state.turn];
+  turnName.textContent = player.name;
+  turnDot.style.background = player.color;
+  playerLight.color.set(player.color);
+}
+
+function setHint(html) {
+  diceHint.innerHTML = html;
+}
+
+function maybeBotRoll() {
+  if (phase !== 'roll' || !PLAYERS[state.turn].isBot) return;
+  setDiceEnabled(false);
+  const myId = runId;
+  botTimer = setTimeout(() => {
+    if (myId === runId) doRoll();
+  }, 700);
+}
+
+function doRoll() {
+  if (!state || phase !== 'roll') return;
+  phase = 'anim';
+  setDiceEnabled(false);
+  sfx.unlock();
+
+  const value = rollDice();
+  const myId = runId;
+  diceBtn.classList.add('ul-dice--rolling');
+  sfx.diceRoll(0.6);
+
+  let ticks = 0;
+  stopDiceShuffle();
+  diceBtn.classList.add('ul-dice--rolling');
+  diceShuffleTimer = setInterval(() => {
+    try {
+      diceFace.textContent = String(1 + Math.floor(Math.random() * 6));
+      if (++ticks >= 8) {
+        clearInterval(diceShuffleTimer);
+        diceShuffleTimer = 0;
+      }
+    } catch (err) {
+      console.error('[ular] doRoll:', err);
+      window.__errs = (window.__errs || []).concat(String(err));
+      clearInterval(diceShuffleTimer);
+      diceShuffleTimer = 0;
+    }
+  }, 55);
+
+  rollDice3D(value, 600)
+    .then((ok) => {
+      if (!ok || myId !== runId) return;
+      stopDiceShuffle();
+      diceFace.textContent = String(value);
+      if (state) state.dice = value;
+      sfx.diceLand();
+      afterRoll();
+    })
+    .catch((err) => {
+      console.error('[ular] rollDice3D:', err);
+      window.__errs = (window.__errs || []).concat(String(err));
+      stopDiceShuffle();
+      diceFace.textContent = String(value);
+      if (state) state.dice = value;
+      sfx.diceLand();
+      if (myId === runId) afterRoll();
+    });
+}
+
+async function afterRoll() {
+  if (!state) return;
+  const pi = state.turn;
+  const dice = state.dice;
+  const from = state.pos[pi];
+  state.rolls = (state.rolls || 0) + 1;
+  addLog(`${colorName(pi)} melempar <b>${dice}</b>.`);
+
+  // Blokir kalau melewati 100.
+  if (from + dice > 100) {
+    setHint(`${PLAYERS[pi].name} butuh pas — tetap di kotak ${from}.`);
+    nextTurn(state, false);
+    endMove(false);
+    return;
+  }
+
+  const { pos, events, extra } = takeTurn(state, pi, dice);
+
+  highlightActive(false);
+  const entry = pawns[pi];
+  const myId = runId;
+
+  // Animasi lompat sel per sel.
+  let ok = true;
+  if (events.includes('move') && pos !== from) {
+    ok = await animateSteps(entry, from, pos);
+  } else {
+    ok = await hopPawn(entry, cellVec(pos), 260, 0.45);
+  }
+  if (!ok || myId !== runId) return;
+
+  for (const ev of events) {
+    if (ev === 'ladder') {
+      addLog(`${colorName(pi)} <b>naik tangga</b> ke kotak ${pos}!`);
+      sfx.boost();
+      triggerPulse(entry.mesh.position.clone(), '#ffd75e');
+    } else if (ev === 'snake') {
+      addLog(`${colorName(pi)} <b>kena ular</b> turun ke kotak ${pos}.`);
+      sfx.crash();
+      triggerPulse(entry.mesh.position.clone(), '#e4584d');
+    } else if (ev === 'win') {
+      addLog(`${colorName(pi)} mencapai <b>100</b>!`);
+    }
+  }
+
+  if (!events.includes('ladder') && !events.includes('snake') && events.includes('move')) {
+    sfx.pickup();
+  }
+
+  snapPawns();
+  renderPlayers();
+
+  if (state.winner !== null) {
+    finishGame();
+    return;
+  }
+
+  setHint(extra ? `${PLAYERS[pi].name} dapat giliran ekstra!` : 'Giliran berikutnya…');
+  endMove(extra);
+}
+
+function endMove(extra) {
+  if (!state || state.winner !== null) return;
+  nextTurn(state, extra);
+  updateTurn();
+  phase = 'roll';
+  setDiceEnabled(!PLAYERS[state.turn].isBot);
+  highlightActive(true);
+  maybeBotRoll();
+}
+
+function finishGame() {
+  phase = 'over';
+  setDiceEnabled(false);
+  highlightActive(false);
+
+  const winner = state.winner;
+  const winnerName = PLAYERS[winner].name;
+  const humanWon = !PLAYERS[winner].isBot;
+
+  // Skor: menang = 100 - jumlah lemparan*2 (makin cepat makin tinggi), min 20.
+  const score = humanWon ? Math.max(20, 120 - state.rolls * 2) : 0;
+
+  overTitle.textContent = `${winnerName} Menang!`;
+  overDetail.innerHTML = humanWon
+    ? `Kamu mencapai kotak 100 lebih dulu. Skor: <b>${score}</b>.`
+    : `Bot lebih dulu mencapai kotak 100. Coba lagi!`;
+  overEl.hidden = false;
+
+  const myId = runId;
+  if (pawns[winner]) bounceWinner(pawns[winner], myId);
+  sfx.gameOver();
+  if (humanWon) {
+    saveHighScore('ular', score).then(({ isNewBest }) => {
+      if (isNewBest) addLog(`Rekor baru: <b>${score}</b>!`);
+      ularLb?.refresh();
+    });
+  }
+}
+
+// ============================================================
+// Event listener UI
+// ============================================================
+btnStart.addEventListener('click', () => {
+  introEl.hidden = true;
+  startGame();
+});
+
+btnAgain.addEventListener('click', () => {
+  overEl.hidden = true;
+  startGame();
+});
+
+btnRestart.addEventListener('click', () => {
+  if (phase === 'intro') return;
+  clearTimeout(botTimer);
+  overEl.hidden = true;
+  startGame();
+});
+
+btnSound.addEventListener('click', () => {
+  muted = !muted;
+  btnSound.setAttribute('aria-pressed', String(!muted));
+  soundLabel.textContent = muted ? 'Bisu' : 'Suara';
+});
+
+let panelHidden = false;
+function setPanelHidden(hidden) {
+  panelHidden = hidden;
+  appEl.classList.toggle('ul-app--panel-hidden', hidden);
+  btnPanel.setAttribute('aria-pressed', String(!hidden));
+}
+btnPanel.addEventListener('click', () => setPanelHidden(!panelHidden));
+
+window.addEventListener('keydown', (event) => {
+  if (event.code === 'Space' && state && phase === 'roll' && !PLAYERS[state.turn].isBot) {
+    event.preventDefault();
+    doRoll();
+  } else if (event.code === 'KeyR') {
+    btnRestart.click();
+  } else if (event.code === 'KeyM') {
+    btnSound.click();
+  } else if (event.code === 'KeyP') {
+    btnPanel.click();
+  }
+});
+
+// Kumpulkan error runtime buat diagnosis cepat.
+window.addEventListener('error', (event) => {
+  window.__errs = (window.__errs || []).concat(String(event.message || event.error));
+});
+window.addEventListener('unhandledrejection', (event) => {
+  window.__errs = (window.__errs || []).concat(String(event.reason));
+});
+
+// ============================================================
+// Cleanup WebGL saat pindah halaman
+// ============================================================
+function dispose3D() {
+  if (disposed) return;
+  disposed = true;
+  cancelAnimationFrame(rafId);
+  window.removeEventListener('resize', handleResize);
+  window.removeEventListener('pagehide', dispose3D);
+  window.removeEventListener('beforeunload', dispose3D);
+  if (resizeObserver) {
+    resizeObserver.disconnect();
+    resizeObserver = null;
+  }
+  if (canvas) {
+    canvas.removeEventListener('pointerdown', onPointerDown);
+    canvas.removeEventListener('pointermove', onPointerMove);
+    canvas.removeEventListener('pointerup', onPointerUp);
+    canvas.removeEventListener('pointercancel', onPointerUp);
+    canvas.removeEventListener('wheel', onWheel);
+  }
+  clearTimeout(botTimer);
+  clearInterval(diceShuffleTimer);
+  cancelTweens();
+
+  if (scene) {
+    scene.traverse((obj) => {
+      if (obj.geometry) obj.geometry.dispose();
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const mat of mats) mat.dispose();
+      }
+    });
+  }
+  for (const tex of diceTextures) {
+    if (tex && typeof tex.dispose === 'function') tex.dispose();
+  }
+  diceTextures = [];
+
+  if (renderer) {
+    renderer.dispose();
+    try {
+      renderer.forceContextLoss();
+    } catch {
+      /* konteks mungkin sudah hilang */
+    }
+    renderer = null;
+  }
+  scene = null;
+  camera = null;
+  boardGroup = null;
+  diceGroup = null;
+  dustPoints = null;
+  pawns = [];
+  tilesMesh = null;
+  tableMesh = null;
+}
+
+// ============================================================
+// Init
+// ============================================================
+function init() {
+  try {
+    buildScene();
+    buildAttractPawns();
+    bindPointerControls();
+    resizeObserver = new ResizeObserver(() => handleResize());
+    resizeObserver.observe(boardEl);
+    window.addEventListener('resize', handleResize);
+    window.addEventListener('pagehide', dispose3D);
+    window.addEventListener('beforeunload', dispose3D);
+    lastFrame = performance.now();
+    rafId = requestAnimationFrame(tick);
+  } catch (err) {
+    console.error('[ular] init 3D:', err);
+    window.__errs = (window.__errs || []).concat(String(err));
+    if (boardEl) {
+      boardEl.innerHTML =
+        '<p class="ul-board-fallback">WebGL tidak tersedia di browser ini. Coba browser lain untuk memainkan Ular Tangga 3D.</p>';
+    }
+  }
+
+  const best = getHighScore('ular');
+  if (best > 0) addLog(`Rekor kamu: <b>${best}</b>.`);
+
+  // Hook debug kecil untuk verifikasi otomatis (tidak mengubah aturan main).
+  window.__ularDebug = {
+    get state() {
+      return state;
+    },
+    get phase() {
+      return phase;
+    },
+    get pawns() {
+      return pawns;
+    },
+    get orbit() {
+      return ORBIT;
+    },
+    get scene() {
+      return scene;
+    },
+    get camera() {
+      return camera;
+    },
+    get renderer() {
+      return renderer;
+    },
+    get dice() {
+      return diceGroup;
+    },
+    get tweenCount() {
+      return tweens.length;
+    },
+    setTimeScale(v) {
+      timeScale = Math.max(0.25, Number(v) || 1);
+    },
+    roll: () => doRoll(),
+  };
+}
+
+init();

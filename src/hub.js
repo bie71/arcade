@@ -48,14 +48,14 @@ const games = [
     href: '/src/games/ludo/index.html',
   },
   {
-    id: 'gurun',
-    title: 'Gurun',
-    tag: 'Sandboard · 3D',
+    id: 'ular',
+    title: 'Ular Tangga',
+    tag: 'Papan · 3D',
     description:
-      'Sandboard menuruni dune di bawah matahari senja: condongkan badan kiri-kanan untuk menikung, lompat di atas batu, dan kejar kecepatan tertinggi.',
-    controls: 'A D · Spasi lompat',
-    accent: '#e8945a',
-    href: '/src/games/gurun/index.html',
+      'Ular tangga 3D di papan kayu: lempar dadu, panjat tangga, hindari ular, dan jadi pemain pertama yang mencapai kotak 100. Lawan 3 bot yang haus menang.',
+    controls: 'Spasi lempar dadu',
+    accent: '#e8b45a',
+    href: '/src/games/ular/index.html',
   },
 ];
 

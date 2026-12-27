@@ -11,7 +11,7 @@ const ACCENTS = {
   galaxy: '#ffb15c',
   melayang: '#86d8ff',
   ludo: '#58cf8a',
-  gurun: '#e8945a',
+  ular: '#e8b45a',
 };
 
 const damp = (current, target, lambda, dt) => current + (target - current) * (1 - Math.exp(-lambda * dt));
@@ -610,91 +610,149 @@ function drawLudo(ctx, w, h, t) {
   drawScanlines(ctx, w, h);
 }
 
-// Gurun: dune senja, matahari rendah, sandboard turun.
-function drawGurun(ctx, w, h, t) {
-  const horizon = h * 0.62;
-  const sky = ctx.createLinearGradient(0, 0, 0, horizon);
-  sky.addColorStop(0, '#4a3c60');
-  sky.addColorStop(0.42, '#c86a44');
-  sky.addColorStop(0.78, '#f0a060');
-  sky.addColorStop(1, '#ffdfb0');
-  ctx.fillStyle = sky;
+// Ular Tangga: papan 10x10, dadu bergoyang, pion melompat kotak.
+function drawUlar(ctx, w, h, t) {
+  // Latar hijau lembut di bawah langit malam.
+  const bg = ctx.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, '#1d2b3a');
+  bg.addColorStop(1, '#25402e');
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  const sunX = w * 0.66;
-  const sunY = horizon - 22 + Math.sin(t * 0.3) * 2;
-  const sg = ctx.createRadialGradient(sunX, sunY, 3, sunX, sunY, 58);
-  sg.addColorStop(0, 'rgba(255, 244, 214, 1)');
-  sg.addColorStop(0.28, 'rgba(255, 223, 176, 0.85)');
-  sg.addColorStop(1, 'rgba(255, 160, 96, 0)');
-  ctx.fillStyle = sg;
-  ctx.beginPath();
-  ctx.arc(sunX, sunY, 58, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = '#fff3d6';
-  ctx.beginPath();
-  ctx.arc(sunX, sunY, 12, 0, Math.PI * 2);
-  ctx.fill();
+  // Papan miring isometrik: grid 10x10 warna bergantian.
+  const cell = Math.min(w, h) / 13;
+  const bw = cell * 10;
+  const bx0 = (w - bw) / 2;
+  const by0 = (h - bw) / 2 + 4;
+  const skew = 0.18; // biar terasa 3D miring
+  const col = (c, r) => {
+    const shade = (c + r) % 2 === 0;
+    const base = shade ? '#e8d8a8' : '#b8845a';
+    const start = c === 0 && r === 9;
+    const end = c === 9 && r === 0;
+    return start ? '#6fcf8f' : end ? '#e8b45a' : base;
+  };
+  for (let r = 0; r < 10; r++) {
+    for (let c = 0; c < 10; c++) {
+      const x = bx0 + c * cell;
+      const y = by0 + r * cell + Math.sin((c + r) * 0.7 + t * 0.6) * 1.2;
+      ctx.fillStyle = col(c, r);
+      ctx.beginPath();
+      ctx.moveTo(x, y + cell * skew);
+      ctx.lineTo(x + cell, y);
+      ctx.lineTo(x + cell, y + cell * (1 - skew));
+      ctx.lineTo(x, y + cell);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
 
-  // Dune berlapis, bergeser pelan (efek melaju).
-  const dunes = (base, amp, color, speed, phase) => {
+  // Nomor kotak (hint ular tangga).
+  ctx.fillStyle = 'rgba(60, 40, 25, 0.55)';
+  ctx.font = `500 ${Math.max(5, cell * 0.22)}px "JetBrains Mono", monospace`;
+  ctx.textAlign = 'center';
+  for (let r = 0; r < 10; r++) {
+    for (let c = 0; c < 10; c++) {
+      const n = 100 - r * 10 - c; // boustrophedon klasik
+      if (n % 7 === 0 || n === 100) {
+        const x = bx0 + c * cell + cell / 2;
+        const y = by0 + r * cell + cell * 0.55 + Math.sin((c + r) * 0.7 + t * 0.6) * 1.2;
+        ctx.fillText(String(n), x, y);
+      }
+    }
+  }
+
+  // Ular: kurva S meliuk di papan.
+  const snake = (x0, y0, len, phase, color) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = Math.max(3, cell * 0.16);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let i = 0; i <= len; i++) {
+      const p = i / len;
+      const x = x0 + Math.sin(p * 6 + t * 1.4 + phase) * cell * 1.6;
+      const y = y0 + p * cell * 4 + Math.sin(p * 3 + t) * 2;
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    // kepala
+    const hx = x0 + Math.sin(t * 1.4 + phase) * cell * 1.6;
+    const hy = y0 + Math.sin(t) * 2;
     ctx.fillStyle = color;
     ctx.beginPath();
-    ctx.moveTo(0, h);
-    for (let x = 0; x <= w; x += 8) {
-      const y =
-        base -
-        Math.sin((x + t * speed) * 0.016 + phase) * amp -
-        Math.sin((x + t * speed) * 0.041 + phase * 1.7) * amp * 0.35;
-      ctx.lineTo(x, y);
-    }
-    ctx.lineTo(w, h);
-    ctx.closePath();
+    ctx.arc(hx, hy, Math.max(3.5, cell * 0.22), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#1d2b3a';
+    ctx.beginPath();
+    ctx.arc(hx - cell * 0.07, hy - 1, Math.max(1, cell * 0.06), 0, Math.PI * 2);
+    ctx.arc(hx + cell * 0.07, hy - 1, Math.max(1, cell * 0.06), 0, Math.PI * 2);
     ctx.fill();
   };
-  dunes(horizon + 8, 20, '#d4935c', 10, 0.7);
-  dunes(horizon + 34, 26, '#b57848', 22, 2.1);
-  dunes(horizon + 66, 30, '#8a5436', 40, 4.2);
+  snake(bx0 + cell * 2, by0 + cell * 2.2, 10, 0.4, '#4fae6a');
+  snake(bx0 + cell * 7, by0 + cell * 1.6, 9, 2.2, '#d06a3c');
 
-  // Jalur sandboard: garis lengkung turun.
-  ctx.strokeStyle = 'rgba(255, 233, 196, 0.5)';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  const boardY = horizon + 96;
-  for (let x = 0; x <= w; x += 6) {
-    const y = boardY - Math.sin((x + t * 60) * 0.02) * 10;
-    if (x === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.stroke();
-
-  // Sandboard + pemain kecil.
-  const bx = w * 0.5 + Math.sin(t * 1.4) * 30;
-  const by = boardY - Math.sin((bx + t * 60) * 0.02) * 10 - 4;
-  ctx.save();
-  ctx.translate(bx, by);
-  ctx.rotate(Math.sin(t * 2.6) * 0.16);
-  ctx.fillStyle = '#3a2418';
-  rr(-16, -3, 32, 6, 3);
-  ctx.fill();
-  ctx.fillStyle = '#e8945a';
-  rr(-11, -10, 22, 8, 4);
-  ctx.fill();
-  ctx.fillStyle = '#2e1a10';
-  ctx.beginPath();
-  ctx.arc(0, -16, 5, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // Debu di belakang papan.
-  ctx.fillStyle = 'rgba(232, 196, 138, 0.4)';
-  for (let i = 0; i < 5; i++) {
-    const px = bx - 18 - i * 8 + Math.sin(t * 5 + i) * 3;
-    const py = by + 4 + Math.sin(t * 4.4 + i * 1.3) * 3;
+  // Tangga: dua garis sejajar + anak tangga.
+  const ladder = (x0, y0, x1, y1) => {
+    ctx.strokeStyle = 'rgba(240, 220, 170, 0.9)';
+    ctx.lineWidth = Math.max(2, cell * 0.09);
+    ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.arc(px, py, 2.4 - i * 0.3, 0, Math.PI * 2);
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.moveTo(x0 + cell * 0.35, y0 + 2);
+    ctx.lineTo(x1 + cell * 0.35, y1 + 2);
+    ctx.stroke();
+    const steps = 5;
+    for (let i = 1; i < steps; i++) {
+      const p = i / steps;
+      const ax = x0 + (x1 - x0) * p;
+      const ay = y0 + (y1 - y0) * p;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(ax + cell * 0.35, ay + 2);
+      ctx.stroke();
+    }
+  };
+  ladder(bx0 + cell * 1.2, by0 + cell * 8, bx0 + cell * 3.2, by0 + cell * 3.5);
+  ladder(bx0 + cell * 6.4, by0 + cell * 8.6, bx0 + cell * 8.4, by0 + cell * 4.2);
+
+  // Pion: melompat antar kotak (hop).
+  const hop = Math.abs(Math.sin(t * 2.2));
+  const px = bx0 + cell * 5 + Math.cos(t * 0.5) * cell * 2;
+  const py = by0 + cell * 5 + Math.sin(t * 0.7) * cell * 2;
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.beginPath();
+  ctx.ellipse(px, py + cell * 0.32, cell * 0.2 * (1 - hop * 0.4), cell * 0.07, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e8e2d0';
+  ctx.beginPath();
+  ctx.arc(px, py - hop * cell * 0.35, cell * 0.18, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#b04a4a';
+  ctx.beginPath();
+  ctx.arc(px, py - hop * cell * 0.35 - cell * 0.14, cell * 0.09, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Dadu kecil di pojok: face berganti saat "diguling".
+  const die = (6 - Math.floor(t * 1.2) % 6) || 6;
+  const dx = w - 26;
+  const dy = h - 26;
+  ctx.fillStyle = '#f4efe2';
+  ctx.strokeStyle = 'rgba(0,0,0,0.3)';
+  ctx.lineWidth = 1;
+  rr(dx - 9, dy - 9, 18, 18, 4);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#2e3a2e';
+  const dots = { 1: [[0, 0]], 2: [[-3, -3], [3, 3]], 3: [[-3, -3], [0, 0], [3, 3]], 4: [[-3, -3], [3, -3], [-3, 3], [3, 3]], 5: [[-3, -3], [3, -3], [0, 0], [-3, 3], [3, 3]], 6: [[-3, -3.2], [3, -3.2], [-3, 0], [3, 0], [-3, 3.2], [3, 3.2]] }[die] || [];
+  for (const [ox, oy] of dots) {
+    ctx.beginPath();
+    ctx.arc(dx + ox, dy + oy, 1.6, 0, Math.PI * 2);
     ctx.fill();
   }
+
+  ctx.textAlign = 'left';
 
   drawScanlines(ctx, w, h);
 }
@@ -704,7 +762,7 @@ const SCREEN_DRAWERS = {
   galaxy: drawGalaxy,
   melayang: drawMelayang,
   ludo: drawLudo,
-  gurun: drawGurun,
+  ular: drawUlar,
 };
 export { SCREEN_DRAWERS };
 
