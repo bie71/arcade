@@ -91,7 +91,7 @@ export function cellRC(n) {
 }
 
 const cellX = (col) => (col - (SIZE - 1) / 2) * CELL;
-const cellZ = (row) => ((SIZE - 1) / 2 - row) * CELL; // row 0 → z positif (depan)
+const cellZ = (row) => (row - (SIZE - 1) / 2) * CELL; // row 0 → z negatif (dekat kamera), kotak 1 di bawah
 
 function cellVec(n, y = 0) {
   if (n <= 0) return new THREE.Vector3(cellX(-0.9), y, cellZ(-0.6)); // area start di luar papan
@@ -688,8 +688,8 @@ function buildSnakeMeshes(group) {
   const texGreen = makeSnakeTexture('green');
   const texOrange = makeSnakeTexture('orange');
 
-  for (let si = 0; si < SNAKES.length; si++) {
-    const [from, to] = SNAKES[si];
+  let si = 0;
+  for (const [from, to] of SNAKES) {
     const a = cellVec(from);
     const b = cellVec(to);
     // Ular 2D: plane horizontal di atas papan, dari kotak ekor ke kepala.
@@ -706,6 +706,7 @@ function buildSnakeMeshes(group) {
     plane.rotation.y = -angle;
     plane.renderOrder = 2;
     group.add(plane);
+    si += 1;
   }
 }
 
