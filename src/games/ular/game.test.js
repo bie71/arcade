@@ -66,6 +66,17 @@ assert.equal(st.turn, 1);
 nextTurn(st, true);
 assert.equal(st.turn, 1); // extra: tetap
 
+// nextTurn: roster variabel (2 & 3 pemain)
+st = { pos: [0, 0], turn: 1, winner: null };
+nextTurn(st, false, 2);
+assert.equal(st.turn, 0); // wrap di 2 pemain
+st = { pos: [0, 0, 0], turn: 2, winner: null };
+nextTurn(st, false, 3);
+assert.equal(st.turn, 0); // wrap di 3 pemain
+st = { pos: [0, 0], turn: 0, winner: null };
+nextTurn(st, false, 2);
+assert.equal(st.turn, 1);
+
 // sim penuh: 4 bot selesai < 10000 giliran
 const sim = { pos: [0, 0, 0, 0], turn: 0, winner: null };
 let rolls = 0;

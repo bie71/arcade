@@ -170,10 +170,11 @@ a {
 
 /* ---------- Sisi kanan ---------- */
 .ul-side {
+  /* Panel mengambang dekat papan (papan full-viewport), bukan menempel tepi. */
   position: fixed;
-  right: 14px;
-  top: 84px;
-  bottom: 14px;
+  right: 28px;
+  top: 104px;
+  bottom: 28px;
   z-index: 15;
   display: flex;
   flex-direction: column;
@@ -389,6 +390,87 @@ a {
   margin: 0 0 20px;
   font-size: 13px;
   color: var(--ul-muted);
+}
+
+.ul-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ul-mode {
+  border: 1px solid var(--ul-line);
+  border-radius: 12px;
+  background: transparent;
+  padding: 14px;
+  font-family: var(--ul-display);
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.ul-mode:hover {
+  border-color: var(--ul-warm);
+  background: rgba(216, 176, 106, 0.1);
+}
+
+.ul-seats {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.ul-seat {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--ul-line);
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+
+.ul-seat--off {
+  opacity: 0.45;
+}
+
+.ul-seat--off .ul-seat__dot {
+  filter: grayscale(1);
+}
+
+.ul-seat__dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.ul-seat__name {
+  flex: 1;
+  text-align: left;
+  font-weight: 600;
+}
+
+.ul-seat__toggle {
+  border: 1px solid var(--ul-line);
+  background: transparent;
+  border-radius: 9px;
+  padding: 7px 12px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ul-seat__toggle--on {
+  background: var(--ul-yellow);
+  border-color: var(--ul-yellow);
+  color: #3a2510;
+}
+
+.ul-seat__toggle:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .ul-intro__cta {

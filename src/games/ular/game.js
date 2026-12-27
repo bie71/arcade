@@ -82,9 +82,9 @@ export function takeTurn(state, pi, dice) {
   return { pos, events, extra };
 }
 
-export function nextTurn(state, extra) {
+export function nextTurn(state, extra, count = 4) {
   if (extra) return; // main lagi
-  state.turn = (state.turn + 1) % 4;
+  state.turn = (state.turn + 1) % count;
 }
 
 // ============================================================

@@ -148,3 +148,9 @@ export function getToken() {
   if (!token) loadSession();
   return token;
 }
+
+// Profil pemain sesi ini (untuk matchmaking): null kalau tamu.
+export function getUser() {
+  if (!user) loadSession();
+  return user;
+}

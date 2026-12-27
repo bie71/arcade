@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { getHighScore, saveHighScore } from '../../shared/storage.js';
 import { createLeaderboard } from '../../shared/leaderboard.js';
 import { createAudio } from '../../shared/audio.js';
+import { startMatch } from '../../shared/online.js';
 import {
   COLORS,
   COLOR_LABEL,
@@ -91,8 +92,9 @@ const sfx = new Proxy(audio, {
 // Gestur apa pun (klik/tap/keydown) me-resume AudioContext.
 window.addEventListener('pointerdown', () => sfx.resumeFromGesture(), { capture: true });
 window.addEventListener('keydown', () => sfx.resumeFromGesture(), { capture: true });
-let mode = null; // 'bot' | 'pass' | 'mix'
+let mode = null; // 'bot' | 'pass' | 'mix' | 'online'
 let seats = []; // { name, isBot } per baris seat
+let online = null; // { mySeat, handled:Set } saat mode online
 let state = null;
 let phase = 'intro'; // intro | roll | pick | anim | over
 let pendingExtra = false; // giliran sama karena dadu 6 / capture / home
@@ -1190,6 +1192,7 @@ function eventToNdc(ev) {
 function pickActivePawn(ev) {
   if (!camera || !pawnList.length || phase !== 'pick' || !state) return null;
   if (currentPlayer().isBot) return null;
+  if (online && state.turn !== online.mySeat) return null;
   eventToNdc(ev);
   raycaster.setFromCamera(pointerNdc, camera);
   const hits = raycaster.intersectObjects(pawnList, false);
@@ -1511,6 +1514,11 @@ function startGame() {
   hoverKey = null;
   canvas.classList.remove('ld-hover-pawn');
 
+  if (mode !== 'online' && online) {
+    online.stop?.();
+    online = null;
+  }
+
   state = createGame(seats.filter((s) => !s.off));
   pendingExtra = false;
   botRethrow = false;
@@ -1527,7 +1535,7 @@ function startGame() {
   renderPlayers();
   updateTurn();
   addLog('Permainan dimulai. Semoga hoki!');
-  setDiceEnabled(!currentPlayer().isBot);
+  setDiceEnabled(canRollNow());
   maybeBotRoll();
 }
 
@@ -1588,6 +1596,8 @@ function renderTimer(left) {
 
 function autoPlayTurn() {
   if (!state || phase === 'over') return;
+  // Online: biarkan pemain remote bertindak sendiri; event mereka yang sinkron.
+  if (online && state.turn !== online.mySeat) return;
   if (phase === 'roll') {
     addLog(`<b>${currentPlayer().name}</b> kehabisan waktu — dilempar otomatis.`);
     doRoll();
@@ -1664,10 +1674,11 @@ function doRoll() {
     });
 }
 
-function afterRoll() {
+function afterRoll(sendEvent = true) {
   if (!state) return;
   const player = currentPlayer();
   const moves = legalPawns(state);
+  if (online && sendEvent) online.send('roll', { seat: state.turn, dice: state.dice });
   addLog(`${colorName(state.turn)} melempar <b>${state.dice}</b>.`);
 
   if (moves.length === 0) {
@@ -1697,6 +1708,7 @@ function afterRoll() {
 async function onPawnClick(pi, k) {
   if (phase !== 'pick' || !state || pi !== state.turn) return;
   if (!legalPawns(state).includes(k)) return;
+  if (online) online.send('move', { seat: pi, pawn: k });
 
   const player = currentPlayer();
   highlightMovable(null);
@@ -1756,7 +1768,7 @@ function endMove(extraRoll) {
   // jangan ditambah di sini lagi (dulu dobel → pemain ke-skip).
   updateTurn();
   phase = 'roll';
-  setDiceEnabled(!currentPlayer().isBot);
+  setDiceEnabled(canRollNow());
   maybeBotRoll();
 }
 
@@ -1773,6 +1785,7 @@ function finishGame() {
   const winnerName = state.players[winner].name;
   const humanWon = !state.players[winner].isBot;
   const myCaptures = state.players[winner].captures;
+  if (online) online.send('finish', {});
 
   // Skor: menang = 100 + bonus capture, kalah = 0.
   const score = humanWon ? 100 + myCaptures * 5 : 0;
@@ -1801,6 +1814,7 @@ const MODE_LABEL = {
   bot: '1 Pemain vs 3 Bot',
   pass: '2-4 Pemain Lokal',
   mix: 'Campuran',
+  online: 'Online',
 };
 
 function openSetup(chosenMode) {
@@ -1815,6 +1829,11 @@ function openSetup(chosenMode) {
       { name: 'Bot Biru', isBot: true, color: COLORS[3] },
     ];
     startGame();
+    return;
+  }
+
+  if (mode === 'online') {
+    startOnline();
     return;
   }
 
@@ -1864,6 +1883,53 @@ function renderSeats() {
 // ============================================================
 // Event listener UI
 // ============================================================
+// Mode online: cari lawan via backend (login) atau match lokal (tamu).
+// Game tetap lokal; giliran remote masuk lewat event polling.
+function startOnline() {
+  introEl.hidden = true;
+  overEl.hidden = true;
+  setHint('Mencari lawan…');
+  online = { mySeat: null, handled: new Set() };
+  startMatch('ludo', {
+    cb: (match, fresh, mySeat) => {
+      online.mySeat = mySeat;
+      if (match.status === 'waiting') {
+        setHint('Menunggu pemain kedua…');
+        return;
+      }
+      if (!seats.length) {
+        seats = (match.players || []).slice(0, 4).map((p, i) => ({
+          name: p.name || `Pemain ${i + 1}`,
+          isBot: false,
+          color: COLORS[i],
+        }));
+        startGame();
+      }
+      for (const ev of fresh) {
+        if (online.handled.has(ev.seq)) continue;
+        online.handled.add(ev.seq);
+        if (ev.type === 'roll' && state && state.winner === null && phase !== 'anim') {
+          state.dice = ev.dice;
+          phase = 'anim';
+          afterRoll(false); // jangan kirim ulang event remote
+        } else if (ev.type === 'move' && state && phase === 'pick') {
+          onPawnClick(ev.seat, ev.pawn);
+        }
+      }
+    },
+  });
+}
+
+// Boleh lempar dadu sekarang? (bukan bot + giliran sendiri saat online)
+function canRollNow() {
+  return (
+    state &&
+    phase === 'roll' &&
+    !currentPlayer().isBot &&
+    (!online || state.turn === online.mySeat)
+  );
+}
+
 document.querySelectorAll('.ld-mode').forEach((btn) => {
   btn.addEventListener('click', () => openSetup(btn.dataset.mode));
 });
@@ -1879,7 +1945,7 @@ btnBack.addEventListener('click', () => {
 });
 
 diceBtn.addEventListener('click', () => {
-  if (state && phase === 'roll' && !currentPlayer().isBot) doRoll();
+  if (canRollNow()) doRoll();
 });
 
 btnAgain.addEventListener('click', () => {
@@ -1910,7 +1976,7 @@ function setPanelHidden(hidden) {
 btnPanel.addEventListener('click', () => setPanelHidden(!panelHidden));
 
 window.addEventListener('keydown', (event) => {
-  if (event.code === 'Space' && state && phase === 'roll' && !currentPlayer().isBot) {
+  if (event.code === 'Space' && canRollNow()) {
     event.preventDefault();
     doRoll();
   } else if (event.code === 'KeyR') {

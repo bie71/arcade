@@ -1,5 +1,5 @@
 // ============================================================
-// Ular Tangga 3D — papan 10x10, 1 pemain vs 3 bot.
+// Ular Tangga 3D — papan 10x10; mode bot, lokal (pass), campuran, online.
 // Aturan main 100% dari game.js; file ini cuma rendering Three.js + UI.
 // ============================================================
 import * as THREE from 'three';
@@ -10,6 +10,7 @@ import { createAudio } from '../../shared/audio.js';
 import {
   SIZE, PLAYERS, LADDERS, SNAKES, rollDice, takeTurn, nextTurn, landOn,
 } from './game.js';
+import { startMatch } from '../../shared/online.js';
 
 // ============================================================
 // Elemen DOM (HUD tetap HTML di atas canvas)
@@ -25,12 +26,15 @@ const diceHint = document.getElementById('dice-hint');
 const turnDot = document.getElementById('turn-dot');
 const turnName = document.getElementById('turn-name');
 const introEl = document.getElementById('intro');
+const setupEl = document.getElementById('setup');
+const seatList = document.getElementById('seat-list');
+const btnPlay = document.getElementById('btn-play');
+const btnBack = document.getElementById('btn-back');
 const overEl = document.getElementById('over');
 const overTitle = document.getElementById('over-title');
 const overDetail = document.getElementById('over-detail');
 const btnSound = document.getElementById('btn-sound');
 const soundLabel = document.getElementById('sound-label');
-const btnStart = document.getElementById('btn-start');
 const btnAgain = document.getElementById('btn-again');
 const btnRestart = document.getElementById('btn-restart');
 const btnPanel = document.getElementById('btn-panel');
@@ -67,6 +71,13 @@ let phase = 'intro'; // intro | roll | anim | over
 let botTimer = 0;
 let diceShuffleTimer = 0;
 let runId = 0;
+
+// Mode & susunan pemain (diisi openSetup; dipakai startGame dkk).
+const SEAT_COLORS = PLAYERS.map((p) => p.color);
+const SEAT_NAMES = ['Merah', 'Hijau', 'Kuning', 'Biru'];
+let mode = 'bot';
+let seats = [];
+let online = null; // { mySeat, handled:Set } saat mode online
 
 // ============================================================
 // Koordinat papan 3D
@@ -839,7 +850,7 @@ function buildPawns() {
   }
   pawns = [];
 
-  PLAYERS.forEach((player, pi) => {
+  seats.forEach((player, pi) => {
     const mat = new THREE.MeshStandardMaterial({
       color: player.color,
       roughness: 0.22,
@@ -886,7 +897,7 @@ function facePawn(entry, pos) {
 
 function snapPawns() {
   if (!state || !boardGroup) return;
-  PLAYERS.forEach((_, pi) => {
+  seats.forEach((_, pi) => {
     const entry = pawns[pi];
     if (!entry) return;
     const pos = state.pos[pi];
@@ -1279,7 +1290,7 @@ async function hopPawn(entry, to, dur = 150, height = 0.3) {
 async function animateSteps(entry, from, to) {
   if (to <= 0) {
     // kembali ke area start
-    const v = cellVec(0).add(new THREE.Vector3((PLAYERS.indexOfColor?.(entry.color) ?? 0) * 0, 0, -0.4));
+    const v = cellVec(0).add(new THREE.Vector3((pawns.indexOf(entry) - 1.5) * 0.55, 0, -0.4));
     return hopPawn(entry, v, 320, 0.5);
   }
   const step = from < to ? 1 : -1;
@@ -1347,9 +1358,114 @@ async function rollDice3D(value, dur = 600) {
 // ============================================================
 // UI & alur permainan
 // ============================================================
+function openSetup(chosenMode) {
+  mode = chosenMode;
+  if (mode === 'bot') {
+    seats = [
+      { name: 'Kamu', isBot: false, off: false, color: SEAT_COLORS[0] },
+      { name: 'Bot Hijau', isBot: true, off: false, color: SEAT_COLORS[1] },
+      { name: 'Bot Kuning', isBot: true, off: false, color: SEAT_COLORS[2] },
+      { name: 'Bot Biru', isBot: true, off: false, color: SEAT_COLORS[3] },
+    ];
+    startGame();
+    return;
+  }
+  if (mode === 'online') {
+    startOnline();
+    return;
+  }
+  // pass & mix: atur tiap seat manusia / bot / off (tidak ikut).
+  seats = SEAT_NAMES.map((n, i) => ({ name: n, isBot: mode === 'mix', off: false, color: SEAT_COLORS[i] }));
+  renderSeats();
+  introEl.hidden = true;
+  setupEl.hidden = false;
+}
+
+function renderSeats() {
+  seatList.replaceChildren(
+    ...seats.map((seat, i) => {
+      const row = document.createElement('div');
+      row.className = 'ul-seat' + (seat.off ? ' ul-seat--off' : '');
+      const dot = document.createElement('span');
+      dot.className = 'ul-seat__dot';
+      dot.style.background = seat.color;
+      const name = document.createElement('span');
+      name.className = 'ul-seat__name';
+      name.textContent = seat.off ? `${seat.name} (tidak ikut)` : seat.isBot ? `Bot ${seat.name}` : seat.name;
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className =
+        'ul-seat__toggle' + (seat.off ? '' : seat.isBot ? ' ul-seat__toggle--on' : '');
+      toggle.textContent = seat.off ? 'Off' : seat.isBot ? 'Bot' : 'Manusia';
+      // Siklus: Manusia → Bot → Off → Manusia. Wajib ada minimal 1 pemain aktif.
+      const activeCount = seats.filter((s) => !s.off).length;
+      toggle.addEventListener('click', () => {
+        if (seat.off) {
+          seat.off = false;
+          seat.isBot = false;
+        } else if (seat.isBot) {
+          if (activeCount <= 1) return; // minimal 1 pemain
+          seat.off = true;
+        } else {
+          seat.isBot = true;
+        }
+        renderSeats();
+      });
+      row.append(dot, name, toggle);
+      return row;
+    }),
+  );
+}
+
+// Mode online: cari lawan via backend (login) atau match lokal (tamu),
+// jalankan game lokal yang sama; giliran remote masuk lewat event polling.
+function startOnline() {
+  introEl.hidden = true;
+  overEl.hidden = true;
+  setHint('Mencari lawan…');
+  online = { mySeat: null, handled: new Set() };
+  startMatch('ular', {
+    cb: (match, fresh, mySeat) => {
+      online.mySeat = mySeat;
+      if (match.status === 'waiting') {
+        setHint('Menunggu pemain kedua…');
+        return;
+      }
+      if (!seats.length) {
+        seats = (match.players || []).slice(0, 4).map((p, i) => ({
+          name: p.name || `Pemain ${i + 1}`,
+          isBot: false,
+          off: false,
+          color: SEAT_COLORS[i],
+        }));
+        startGame();
+      }
+      for (const ev of fresh) {
+        if (online.handled.has(ev.seq)) continue;
+        online.handled.add(ev.seq);
+        if (ev.type === 'roll' && state && state.winner === null && phase !== 'anim') {
+          state.dice = ev.dice;
+          phase = 'anim';
+          afterRoll(false); // jangan kirim ulang event remote
+        }
+      }
+    },
+  });
+}
+
+// Boleh lempar dadu sekarang? (manusia/bot-milik-pemain + giliran sendiri saat online)
+function canRollNow() {
+  return (
+    state &&
+    phase === 'roll' &&
+    !seats[state.turn].isBot &&
+    (!online || state.turn === online.mySeat)
+  );
+}
+
 function renderPlayers() {
   playersEl.replaceChildren(
-    ...PLAYERS.map((player, i) => {
+    ...seats.map((player, i) => {
       const row = document.createElement('div');
       row.className = 'ul-player' + (state && i === state.turn ? ' ul-player--active' : '');
       const dot = document.createElement('span');
@@ -1381,7 +1497,7 @@ function addLog(html) {
 }
 
 function colorName(i) {
-  return `<b>${PLAYERS[i].name}</b>`;
+  return `<b>${seats[i].name}</b>`;
 }
 
 function stopDiceShuffle() {
@@ -1409,8 +1525,13 @@ function startGame() {
   pulseFx = null;
   if (pulseRing) pulseRing.visible = false;
 
+  if (mode !== 'online' && online) {
+    online.stop?.();
+    online = null;
+  }
+
   state = {
-    pos: [0, 0, 0, 0],
+    pos: seats.map(() => 0),
     turn: 0,
     winner: null,
   };
@@ -1427,7 +1548,7 @@ function startGame() {
   renderPlayers();
   updateTurn();
   addLog('Permainan dimulai. Semoga hoki!');
-  setDiceEnabled(!PLAYERS[state.turn].isBot);
+  setDiceEnabled(canRollNow());
   maybeBotRoll();
 }
 
@@ -1436,7 +1557,7 @@ function setDiceEnabled(enabled) {
 }
 
 function updateTurn() {
-  const player = PLAYERS[state.turn];
+  const player = seats[state.turn];
   turnName.textContent = player.name;
   turnDot.style.background = player.color;
   playerLight.color.set(player.color);
@@ -1447,7 +1568,7 @@ function setHint(html) {
 }
 
 function maybeBotRoll() {
-  if (phase !== 'roll' || !PLAYERS[state.turn].isBot) return;
+  if (phase !== 'roll' || !seats[state.turn].isBot) return;
   setDiceEnabled(false);
   const myId = runId;
   botTimer = setTimeout(() => {
@@ -1504,18 +1625,19 @@ function doRoll() {
     });
 }
 
-async function afterRoll() {
+async function afterRoll(sendEvent = true) {
   if (!state) return;
   const pi = state.turn;
   const dice = state.dice;
   const from = state.pos[pi];
+  if (online && sendEvent) online.send('roll', { seat: pi, dice });
   state.rolls = (state.rolls || 0) + 1;
   addLog(`${colorName(pi)} melempar <b>${dice}</b>.`);
 
   // Blokir kalau melewati 100.
   if (from + dice > 100) {
-    setHint(`${PLAYERS[pi].name} butuh pas — tetap di kotak ${from}.`);
-    nextTurn(state, false);
+    setHint(`${seats[pi].name} butuh pas — tetap di kotak ${from}.`);
+    nextTurn(state, false, seats.length);
     endMove(false);
     return;
   }
@@ -1561,16 +1683,16 @@ async function afterRoll() {
     return;
   }
 
-  setHint(extra ? `${PLAYERS[pi].name} dapat giliran ekstra!` : 'Giliran berikutnya…');
+  setHint(extra ? `${seats[pi].name} dapat giliran ekstra!` : 'Giliran berikutnya…');
   endMove(extra);
 }
 
 function endMove(extra) {
   if (!state || state.winner !== null) return;
-  nextTurn(state, extra);
+  nextTurn(state, extra, seats.length);
   updateTurn();
   phase = 'roll';
-  setDiceEnabled(!PLAYERS[state.turn].isBot);
+  setDiceEnabled(canRollNow());
   highlightActive(true);
   maybeBotRoll();
 }
@@ -1581,8 +1703,9 @@ function finishGame() {
   highlightActive(false);
 
   const winner = state.winner;
-  const winnerName = PLAYERS[winner].name;
-  const humanWon = !PLAYERS[winner].isBot;
+  const winnerName = seats[winner].name;
+  const humanWon = !seats[winner].isBot;
+  if (online) online.send('finish', {});
 
   // Skor: menang = 100 - jumlah lemparan*2 (makin cepat makin tinggi), min 20.
   const score = humanWon ? Math.max(20, 120 - state.rolls * 2) : 0;
@@ -1607,9 +1730,15 @@ function finishGame() {
 // ============================================================
 // Event listener UI
 // ============================================================
-btnStart.addEventListener('click', () => {
-  introEl.hidden = true;
-  startGame();
+document.querySelectorAll('.ul-mode').forEach((btn) => {
+  btn.addEventListener('click', () => openSetup(btn.dataset.mode));
+});
+
+btnPlay.addEventListener('click', () => startGame());
+
+btnBack.addEventListener('click', () => {
+  setupEl.hidden = true;
+  introEl.hidden = false;
 });
 
 btnAgain.addEventListener('click', () => {
@@ -1639,11 +1768,11 @@ function setPanelHidden(hidden) {
 btnPanel.addEventListener('click', () => setPanelHidden(!panelHidden));
 
 diceBtn.addEventListener('click', () => {
-  if (state && phase === 'roll' && !PLAYERS[state.turn].isBot) doRoll();
+  if (canRollNow()) doRoll();
 });
 
 window.addEventListener('keydown', (event) => {
-  if (event.code === 'Space' && state && phase === 'roll' && !PLAYERS[state.turn].isBot) {
+  if (event.code === 'Space' && canRollNow()) {
     event.preventDefault();
     doRoll();
   } else if (event.code === 'KeyR') {

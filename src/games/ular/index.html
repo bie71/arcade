@@ -85,9 +85,25 @@
             Lempar dadu, panjat tangga, hindari ular, dan jadi pemain pertama yang mencapai kotak
             <b>100</b>. Dadu 6 = main lagi.
           </p>
-          <p class="ul-intro__note">1 pemain vs 3 bot · semua pemain main di satu layar.</p>
+          <p class="ul-intro__note">Dadu 6 = main lagi · semua pemain main di satu layar.</p>
+          <div class="ul-modes" role="group" aria-label="Pilih mode">
+            <button class="ul-mode" type="button" data-mode="bot">1 Pemain vs 3 Bot</button>
+            <button class="ul-mode" type="button" data-mode="pass">2-4 Pemain Lokal</button>
+            <button class="ul-mode" type="button" data-mode="mix">Campuran</button>
+            <button class="ul-mode" type="button" data-mode="online">Online</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pilih pemain -->
+      <section id="setup" class="ul-intro" hidden aria-labelledby="setup-title">
+        <div class="ul-intro__panel">
+          <p class="ul-intro__eyebrow">Atur pemain</p>
+          <h2 class="ul-intro__title" id="setup-title">Pemain</h2>
+          <div id="seat-list" class="ul-seats"></div>
           <div class="ul-intro__cta">
-            <button id="btn-start" class="ul-btn-start" type="button"><span>Mulai Main</span></button>
+            <button id="btn-play" class="ul-btn-start" type="button"><span>Mulai Main</span></button>
+            <button id="btn-back" class="ul-btn-ghost" type="button">Kembali</button>
           </div>
         </div>
       </section>
