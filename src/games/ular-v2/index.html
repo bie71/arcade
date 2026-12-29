@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#1c1108" />
+    <meta
+      name="description"
+      content="Ular tangga 3D: lempar dadu, panjat tangga, hindari ular, dan jadi pemain pertama yang mencapai kotak 100."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232b1a12'/%3E%3Cpath d='M14 44c8 0 8-12 16-12s8 12 16 12' stroke='%23d8a84e' stroke-width='6' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='46' cy='44' r='5' fill='%23d8a84e'/%3E%3C/svg%3E"
+    />
+    <title>Ular Tangga — Arcade</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./ular.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="app" class="ul-app">
+      <header class="ul-top">
+        <a class="ul-back" href="../../../index.html" aria-label="Kembali ke Hub">
+          <span aria-hidden="true">←</span><span>Hub</span>
+        </a>
+        <div class="ul-turn" aria-live="polite">
+          <span id="turn-dot" class="ul-turn__dot"></span>
+          <strong id="turn-name">Kamu</strong>
+          <span id="turn-timer" class="ul-turn__timer" aria-label="Sisa waktu giliran"></span>
+        </div>
+        <div class="ul-turn-bar"><span id="turn-bar-fill" class="ul-turn-bar__fill"></span></div>
+        <div class="ul-top__actions">
+          <button id="btn-panel" class="ul-btn" type="button" aria-pressed="true" title="Tampilkan/sembunyikan panel (P)">Panel</button>
+          <button id="btn-sound" class="ul-btn" type="button" aria-pressed="true" title="Suara (M)">
+            <span id="sound-label">Suara</span>
+          </button>
+          <button id="btn-restart" class="ul-btn" type="button" title="Main lagi (R)">Ulangi</button>
+        </div>
+      </header>
+
+      <main class="ul-main">
+        <div class="ul-board-wrap">
+          <div id="board" class="ul-board">
+            <canvas id="ular-canvas"></canvas>
+          </div>
+        </div>
+
+        <aside class="ul-side">
+          <div class="ul-dice-box">
+            <button id="btn-dice" class="ul-dice" type="button" aria-label="Lempar dadu (Spasi)">
+              <span id="dice-face" class="ul-dice__face">?</span>
+            </button>
+            <p id="dice-hint" class="ul-dice__hint">Giliranmu — lempar dadu</p>
+          </div>
+
+          <section class="ul-players" aria-label="Pemain">
+            <div id="players"></div>
+          </section>
+
+          <section class="ul-log-box" aria-label="Log kejadian">
+            <h2 class="ul-log-title">Log</h2>
+            <ul id="log" class="ul-log"></ul>
+          </section>
+
+          <section id="ul-leaderboard" aria-label="Leaderboard global"></section>
+        </aside>
+      </main>
+
+      <!-- Layar pembuka -->
+      <section id="intro" class="ul-intro" aria-labelledby="intro-title">
+        <div class="ul-intro__panel">
+          <p class="ul-intro__eyebrow">Papan · Klasik</p>
+          <h1 class="ul-intro__title" id="intro-title">Ular Tangga</h1>
+          <p class="ul-intro__lead">
+            Lempar dadu, panjat tangga, hindari ular, dan jadi pemain pertama yang mencapai kotak
+            <b>100</b>. Dadu 6 = main lagi.
+          </p>
+          <p class="ul-intro__note">Dadu 6 = main lagi · semua pemain main di satu layar.</p>
+          <div class="ul-modes" role="group" aria-label="Pilih mode">
+            <button class="ul-mode" type="button" data-mode="bot">1 Pemain vs 3 Bot</button>
+            <button class="ul-mode" type="button" data-mode="pass">2-4 Pemain Lokal</button>
+            <button class="ul-mode" type="button" data-mode="mix">Campuran</button>
+            <button class="ul-mode" type="button" data-mode="online">Online</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pilih pemain -->
+      <section id="setup" class="ul-intro" hidden aria-labelledby="setup-title">
+        <div class="ul-intro__panel">
+          <p class="ul-intro__eyebrow">Atur pemain</p>
+          <h2 class="ul-intro__title" id="setup-title">Pemain</h2>
+          <div id="seat-list" class="ul-seats"></div>
+          <div class="ul-intro__cta">
+            <button id="btn-play" class="ul-btn-start" type="button"><span>Mulai Main</span></button>
+            <button id="btn-back" class="ul-btn-ghost" type="button">Kembali</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Akhir permainan -->
+      <section id="over" class="ul-intro" hidden aria-labelledby="over-title">
+        <div class="ul-intro__panel">
+          <p class="ul-intro__eyebrow">Permainan selesai</p>
+          <h2 class="ul-intro__title" id="over-title">Menang!</h2>
+          <p class="ul-intro__lead" id="over-detail"></p>
+          <div class="ul-intro__cta">
+            <button id="btn-again" class="ul-btn-start" type="button"><span>Main Lagi</span></button>
+            <a class="ul-btn-ghost" href="../../../index.html">Kembali ke Hub</a>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

@@ -57,6 +57,16 @@ const games = [
     accent: '#d8a84e',
     href: '/src/games/ular/index.html',
   },
+  {
+    id: 'ular-v2',
+    title: 'Ular Tangga V2',
+    tag: 'Papan · 3D',
+    description:
+      'Varian Ular Tangga dengan kotak spesial: portal, trampolin, jebakan, dan bintang yang memberi power-up (Shield, Double, Swap, Re-roll).',
+    controls: 'Spasi lempar dadu · Pakai power-up',
+    accent: '#9b59b6',
+    href: '/src/games/ular-v2/index.html',
+  },
 ];
 
 const placeholderCount = 0;
