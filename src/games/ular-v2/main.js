@@ -1436,6 +1436,119 @@ async function bounceWinner(entry, myId) {
   mesh.position.y = baseY;
 }
 
+// Bintang v2: pion berputar + melompat kecil di tempat (sparkle),
+// tetap di kotak yang sama.
+async function animateStar(entry) {
+  const mesh = entry.mesh;
+  const base = mesh.position.clone();
+  const ok = await tween(700, (k) => {
+    mesh.rotation.y = k * Math.PI * 3;
+    mesh.position.y = base.y + Math.abs(Math.sin(k * Math.PI * 3)) * 0.3;
+    const pop = 1 + Math.sin(k * Math.PI * 2) * 0.15;
+    mesh.scale.setScalar(pop);
+  });
+  mesh.rotation.y = 0;
+  mesh.scale.setScalar(1);
+  mesh.position.copy(base);
+  return ok;
+}
+
+// Portal v2: pion menyusut, melesat ke atas melengkung, muncul di tujuan.
+async function animatePortal(entry, from, to) {
+  const mesh = entry.mesh;
+  const a = cellVec(from);
+  const b = cellVec(to);
+  const baseScale = mesh.scale.x;
+  // fase 1: tersedot ke dalam portal (menyusut + berputar)
+  let ok = await tween(320, (k) => {
+    const s = baseScale * (1 - k * 0.85);
+    mesh.scale.setScalar(Math.max(0.15, s));
+    mesh.position.lerpVectors(a, a.clone().add(new THREE.Vector3(0, 0.55, 0)), k);
+    mesh.rotation.y = k * Math.PI * 4;
+  });
+  if (!ok) return false;
+  // fase 2: melesat melengkung tinggi ke kotak tujuan (masih kecil)
+  const mid = a.clone().add(b).multiplyScalar(0.5);
+  mid.y += 1.4;
+  const curve = new THREE.QuadraticBezierCurve3(a.clone().add(new THREE.Vector3(0, 0.55, 0)), mid, b);
+  ok = await tween(480, (k) => {
+    mesh.position.copy(curve.getPoint(k));
+    mesh.rotation.y = (4 + k * 2) * Math.PI;
+  });
+  if (!ok) return false;
+  // fase 3: muncul dari portal tujuan (kembali normal + squash)
+  ok = await tween(220, (k) => {
+    mesh.scale.setScalar(baseScale * (0.15 + 0.85 * k));
+    mesh.position.y = Math.sin(Math.PI * k) * 0.25;
+  });
+  mesh.scale.setScalar(baseScale);
+  mesh.rotation.y = 0;
+  mesh.position.copy(b);
+  if (ok) squashPawn(entry, 0.2, 120);
+  return ok;
+}
+
+// Trampolin v2: menekan dulu (squash), lompat sangat tinggi melengkung,
+// mendarat dengan squash besar.
+async function animateTrampoline(entry, from, to) {
+  const mesh = entry.mesh;
+  const a = cellVec(from);
+  const b = cellVec(to);
+  const baseScale = mesh.scale.x;
+  // fase 1: menekan trampolin (squash + turun)
+  let ok = await tween(220, (k) => {
+    const squash = 1 - Math.sin(Math.PI * k) * 0.4;
+    mesh.scale.set(baseScale * (2 - squash), baseScale * squash, baseScale * (2 - squash));
+    mesh.position.lerpVectors(a, a.clone().add(new THREE.Vector3(0, -0.08, 0)), k);
+  });
+  if (!ok) return false;
+  // fase 2: melesat tinggi melengkung ke tujuan
+  const mid = a.clone().add(b).multiplyScalar(0.5);
+  mid.y += 1.6;
+  const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+  ok = await tween(560, (k) => {
+    mesh.position.copy(curve.getPoint(k));
+    mesh.rotation.x = Math.sin(k * Math.PI) * 0.5;
+    const stretch = 1 + Math.sin(Math.PI * k) * 0.25;
+    mesh.scale.set(baseScale / stretch, baseScale * stretch, baseScale / stretch);
+  });
+  mesh.rotation.x = 0;
+  mesh.scale.setScalar(baseScale);
+  if (!ok) return false;
+  mesh.position.copy(b);
+  squashPawn(entry, 0.35, 180);
+  return true;
+}
+
+// Jebakan v2: pion jatuh ke lubang (tenggelam + berputar) lalu melompat
+// mundur ke kotak tujuan dengan agak berantakan.
+async function animateTrap(entry, from, to) {
+  const mesh = entry.mesh;
+  const a = cellVec(from);
+  const b = cellVec(to);
+  const baseY = a.y;
+  // fase 1: tenggelam ke dalam jebakan
+  let ok = await tween(420, (k) => {
+    mesh.position.copy(a);
+    mesh.position.y = baseY - k * 0.35;
+    mesh.rotation.z = k * Math.PI * 1.5;
+    mesh.scale.setScalar(1 - k * 0.3);
+  });
+  if (!ok) return false;
+  mesh.scale.setScalar(1);
+  mesh.rotation.z = 0;
+  // fase 2: terpental mundur ke tujuan (mantul kecil sekali)
+  ok = await tween(450, (k) => {
+    mesh.position.lerpVectors(a, b, k);
+    mesh.position.y = baseY + Math.sin(Math.PI * k) * 0.55;
+    mesh.rotation.y = Math.sin(k * Math.PI * 3) * 0.4;
+  });
+  mesh.rotation.y = 0;
+  mesh.position.copy(b);
+  if (ok) squashPawn(entry, 0.25, 140);
+  return ok;
+}
+
 // ============================================================
 // Animasi dadu 3D (~600ms)
 // ============================================================
@@ -1760,11 +1873,18 @@ function renderPowerUps() {
     powerupLabel.textContent = '';
     return;
   }
+  const wasHidden = powerupBox.hidden;
   powerupBox.hidden = false;
   powerupLabel.textContent = `${activeSeats[pi].name}: ${POWERUP_LABEL[pu]}`;
   const active = canRollNow() && !activeSeats[pi].isBot;
   powerupBtn.disabled = !active || pendingPowerUp === pu;
   powerupBtn.textContent = pendingPowerUp === pu ? 'Siap dipakai!' : 'Pakai';
+  // Pop-in saat pertama muncul untuk pemain ini.
+  if (wasHidden) {
+    powerupBox.classList.remove('ul-powerup--pop');
+    void powerupBox.offsetWidth;
+    powerupBox.classList.add('ul-powerup--pop');
+  }
 }
 
 powerupBtn?.addEventListener('click', () => {
@@ -1893,21 +2013,22 @@ async function afterRoll(sendEvent = true, powerUp = null) {
     addLog(`${colorName(pi)} <b>masuk portal</b> ke kotak ${pos}!`);
     sfx.pickup(true);
     triggerPulse(vPos, '#9b59b6');
-    ok = await hopPawn(entry, cellVec(pos), 500, 0.9);
+    ok = await animatePortal(entry, from + dice, pos);
   } else if (events.includes('trampoline')) {
     addLog(`${colorName(pi)} <b>trampolin</b> melompat ke kotak ${pos}!`);
     sfx.boost();
     triggerPulse(vPos, '#2ecc71');
-    ok = await hopPawn(entry, cellVec(pos), 450, 0.85);
+    ok = await animateTrampoline(entry, from + dice, pos);
   } else if (events.includes('trap')) {
     addLog(`${colorName(pi)} <b>kena jebakan</b> mundur ke kotak ${pos}.`);
     sfx.crash();
     triggerPulse(vPos, '#e74c3c');
-    ok = await hopPawn(entry, cellVec(pos), 450, 0.6);
+    ok = await animateTrap(entry, from + dice, pos);
   } else if (events.includes('powerup')) {
     addLog(`${colorName(pi)} menemukan <b>${POWERUP_LABEL[gainedPowerUp]}</b> di kotak ${pos}!`);
     sfx.pickup(true);
     triggerPulse(vPos, '#f39c12');
+    ok = await animateStar(entry);
     renderPowerUps();
   }
   if (!ok || myId !== runId) return;

@@ -19,7 +19,7 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./ular.css" />
+    <link rel="stylesheet" href="./ular-v2.css" />
     <script type="importmap">
       {
         "imports": {
@@ -65,6 +65,11 @@
             <p id="dice-hint" class="ul-dice__hint">Giliranmu — lempar dadu</p>
           </div>
 
+          <div id="powerup-box" class="ul-powerup" hidden>
+            <span id="powerup-label" class="ul-powerup__label"></span>
+            <button id="btn-powerup" class="ul-powerup__btn" type="button">Pakai</button>
+          </div>
+
           <section class="ul-players" aria-label="Pemain">
             <div id="players"></div>
           </section>
@@ -81,13 +86,14 @@
       <!-- Layar pembuka -->
       <section id="intro" class="ul-intro" aria-labelledby="intro-title">
         <div class="ul-intro__panel">
-          <p class="ul-intro__eyebrow">Papan · Klasik</p>
-          <h1 class="ul-intro__title" id="intro-title">Ular Tangga</h1>
+          <p class="ul-intro__eyebrow">Papan · Spesial V2</p>
+          <h1 class="ul-intro__title" id="intro-title">Ular Tangga V2</h1>
           <p class="ul-intro__lead">
-            Lempar dadu, panjat tangga, hindari ular, dan jadi pemain pertama yang mencapai kotak
-            <b>100</b>. Dadu 6 = main lagi.
+            Varian papan dengan kotak spesial: <b>portal</b> pindah ke kotak pasangan, <b>trampolin</b> maju 3,
+            <b>jebakan</b> mundur 3, dan <b>bintang</b> memberi power-up acak (Shield, Double, Swap, Re-roll).
+            Menang harus pas di kotak <b>100</b> — kelebihan mantul mundur.
           </p>
-          <p class="ul-intro__note">Dadu 6 = main lagi · semua pemain main di satu layar.</p>
+          <p class="ul-intro__note">Dadu 6 = main lagi · power-up dipakai sebelum lempar dadu · maks 1.</p>
           <div class="ul-modes" role="group" aria-label="Pilih mode">
             <button class="ul-mode" type="button" data-mode="bot">1 Pemain vs 3 Bot</button>
             <button class="ul-mode" type="button" data-mode="pass">2-4 Pemain Lokal</button>

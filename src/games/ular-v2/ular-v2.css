@@ -575,3 +575,62 @@ a {
     animation: none;
   }
 }
+
+/* Kotak spesial v2: power-up */
+.ul-powerup {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(155, 89, 182, 0.45);
+  border-radius: 12px;
+  background: rgba(155, 89, 182, 0.12);
+  margin-top: 10px;
+}
+.ul-powerup[hidden] { display: none; }
+.ul-powerup__label {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 600;
+  color: #f3d1ff;
+}
+.ul-powerup__btn {
+  padding: 6px 14px;
+  border: none;
+  border-radius: 999px;
+  background: #9b59b6;
+  color: #fff;
+  font: 700 13px "Space Grotesk", "Inter", sans-serif;
+  cursor: pointer;
+}
+.ul-powerup__btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Pop-in saat power-up baru didapat */
+@keyframes ul-powerup-pop {
+  0% { transform: scale(0.85); opacity: 0; }
+  60% { transform: scale(1.05); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.ul-powerup--pop {
+  animation: ul-powerup-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Glow saat power-up siap dipakai */
+.ul-powerup__btn:not(:disabled) {
+  box-shadow: 0 0 12px rgba(155, 89, 182, 0.55);
+  animation: ul-powerup-glow 1.4s ease-in-out infinite;
+}
+@keyframes ul-powerup-glow {
+  0%, 100% { box-shadow: 0 0 8px rgba(155, 89, 182, 0.4); }
+  50% { box-shadow: 0 0 16px rgba(155, 89, 182, 0.75); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ul-powerup--pop,
+  .ul-powerup__btn:not(:disabled) {
+    animation: none;
+  }
+}

@@ -12,6 +12,7 @@ const ACCENTS = {
   melayang: '#86d8ff',
   ludo: '#58cf8a',
   ular: '#d8a84e',
+  'ular-v2': '#9b59b6',
 };
 
 const damp = (current, target, lambda, dt) => current + (target - current) * (1 - Math.exp(-lambda * dt));
@@ -770,12 +771,72 @@ function drawUlar(ctx, w, h, t) {
   drawScanlines(ctx, w, h);
 }
 
+// Ular Tangga V2: kerangka sama seperti Ular Tangga + ikon kotak spesial v2.
+const V2_PORTALS = [15, 85, 52, 32, 88, 12, 38, 68];
+const V2_TRAMPS = [22, 47, 71, 93];
+const V2_TRAPS = [9, 34, 58, 82];
+const V2_STARS = [6, 29, 55, 77, 96];
+const V2_LINE = [15, 85, 52, 32, 88, 12, 38, 68];
+
+function drawUlarV2(ctx, w, h, t) {
+  drawUlar(ctx, w, h, t);
+
+  const cell = Math.min(w, h) / 13;
+  const bw = cell * 10;
+  const bx0 = (w - bw) / 2;
+  const by0 = (h - bw) / 2 + 4;
+  const cellPos = (n) => {
+    const r = Math.floor((100 - n) / 10);
+    const c = (100 - n) % 10;
+    return {
+      x: bx0 + c * cell + cell / 2,
+      y: by0 + r * cell + cell * 0.62 + Math.sin((c + r) * 0.7 + t * 0.6) * 1.2,
+    };
+  };
+
+  // Garis putus-putus ungu antar pasangan portal.
+  ctx.save();
+  ctx.strokeStyle = 'rgba(214, 164, 255, 0.85)';
+  ctx.lineWidth = Math.max(1, cell * 0.07);
+  ctx.setLineDash([cell * 0.28, cell * 0.2]);
+  ctx.beginPath();
+  for (let i = 0; i < V2_LINE.length; i += 2) {
+    const a = cellPos(V2_LINE[i]);
+    const b = cellPos(V2_LINE[i + 1]);
+    const mx = (a.x + b.x) / 2;
+    const my = Math.min(a.y, b.y) - cell * 1.1;
+    ctx.moveTo(a.x, a.y);
+    ctx.quadraticCurveTo(mx, my, b.x, b.y);
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  // Ikon kotak spesial.
+  const glyph = (n, sym, color) => {
+    const p = cellPos(n);
+    ctx.fillStyle = color;
+    ctx.font = `700 ${Math.max(7, cell * 0.4)}px "Space Grotesk", "Inter", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(sym, p.x, p.y);
+  };
+  ctx.save();
+  for (const n of V2_PORTALS) glyph(n, 'O', '#f3d1ff');
+  for (const n of V2_TRAMPS) glyph(n, '^', '#0c3b1f');
+  for (const n of V2_TRAPS) glyph(n, 'v', '#5c1414');
+  for (const n of V2_STARS) glyph(n, '*', '#8a5a00');
+  ctx.restore();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+}
+
 const SCREEN_DRAWERS = {
   berlayar: drawBerlayar,
   galaxy: drawGalaxy,
   melayang: drawMelayang,
   ludo: drawLudo,
   ular: drawUlar,
+  'ular-v2': drawUlarV2,
 };
 export { SCREEN_DRAWERS };
 
