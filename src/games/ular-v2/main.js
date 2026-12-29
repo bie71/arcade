@@ -1026,6 +1026,9 @@ async function buildScene() {
     bgPhotoTex = await new THREE.TextureLoader().loadAsync('/assets/ular-bg.jpg');
     bgPhotoTex.colorSpace = THREE.SRGBColorSpace;
     bgPhotoTex.anisotropy = 4;
+    // Bidang meja diputar -90° pada sumbu X; balik vertikal supaya sisi atas
+    // foto menghadap ke atas layar, bukan ke arah kamera.
+    bgPhotoTex.flipY = false;
   } catch (e) {
     bgPhotoTex = makeWoodTexture();
   }
@@ -1657,7 +1660,7 @@ function startOnline() {
   overEl.hidden = true;
   setHint('Mencari lawan…');
   online = { mySeat: null, handled: new Set() };
-  startMatch('ular', {
+  startMatch('ular-v2', {
     cb: (match, fresh, mySeat) => {
       online.mySeat = mySeat;
       if (match.status === 'waiting') {
@@ -2085,7 +2088,7 @@ function finishGame() {
   if (pawns[winner]) bounceWinner(pawns[winner], myId);
   sfx.gameOver();
   if (humanWon) {
-    saveHighScore('ular', score).then(({ isNewBest }) => {
+    saveHighScore('ular-v2', score).then(({ isNewBest }) => {
       if (isNewBest) addLog(`Rekor baru: <b>${score}</b>!`);
       ularLb?.refresh();
     });
@@ -2239,7 +2242,7 @@ async function init() {
     }
   }
 
-  const best = getHighScore('ular');
+  const best = getHighScore('ular-v2');
   if (best > 0) addLog(`Rekor kamu: <b>${best}</b>.`);
 
   // Hook debug kecil untuk verifikasi otomatis (tidak mengubah aturan main).

@@ -11,6 +11,14 @@
   --ul-green: #6fa050;
   --ul-yellow: #e8c25e;
   --ul-blue: #5a86b0;
+  --ul-tile-start: #8aa860;
+  --ul-tile-end: #d8a84e;
+  --ul-tile-portal: #9b59b6;
+  --ul-tile-tramp: #2ecc71;
+  --ul-tile-trap: #e74c3c;
+  --ul-tile-star: #f39c12;
+  --ul-tile-a: #e8d8a8;
+  --ul-tile-b: #b8845a;
   --ul-display: 'Space Grotesk', 'Inter', 'Segoe UI', system-ui, sans-serif;
   --ul-sans: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
 }
@@ -210,6 +218,118 @@ a {
   cursor: grabbing;
 }
 
+/* ---------- Sisi kiri: keterangan warna kotak ---------- */
+.ul-legend {
+  position: fixed;
+  left: 28px;
+  top: 104px;
+  z-index: 15;
+  width: 230px;
+  max-height: calc(100vh - 132px);
+  overflow-y: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--ul-line);
+  border-radius: 14px;
+  background: var(--ul-panel);
+  backdrop-filter: blur(8px);
+}
+
+.ul-legend__title {
+  margin: 0 0 10px;
+  font-family: var(--ul-display);
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ul-warm);
+}
+
+.ul-legend__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.ul-legend__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ul-legend__swatch {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--ul-display);
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.16),
+    0 2px 5px rgba(0, 0, 0, 0.3);
+}
+
+.ul-legend__swatch--portal {
+  background: var(--ul-tile-portal);
+  color: #f3d1ff;
+}
+
+.ul-legend__swatch--tramp {
+  background: var(--ul-tile-tramp);
+  color: #083b1f;
+}
+
+.ul-legend__swatch--trap {
+  background: var(--ul-tile-trap);
+  color: #ffffff;
+}
+
+.ul-legend__swatch--star {
+  background: var(--ul-tile-star);
+  color: #ffffff;
+}
+
+.ul-legend__swatch--start {
+  background: var(--ul-tile-start);
+  color: #22340f;
+}
+
+.ul-legend__swatch--end {
+  background: var(--ul-tile-end);
+  color: #4a2c10;
+  font-size: 10px;
+  letter-spacing: -0.02em;
+}
+
+.ul-legend__swatch--plain {
+  background: linear-gradient(135deg, var(--ul-tile-a) 50%, var(--ul-tile-b) 50%);
+}
+
+.ul-legend__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ul-legend__copy b {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ul-text);
+}
+
+.ul-legend__copy small {
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--ul-muted);
+}
+
 /* ---------- Sisi kanan ---------- */
 .ul-side {
   /* Panel mengambang dekat papan (papan full-viewport), bukan menempel tepi. */
@@ -226,7 +346,8 @@ a {
 }
 
 /* Bisa disembunyikan penuh kalau mau papan bersih. */
-.ul-app.ul-app--panel-hidden .ul-side {
+.ul-app.ul-app--panel-hidden .ul-side,
+.ul-app.ul-app--panel-hidden .ul-legend {
   display: none;
 }
 
@@ -554,6 +675,14 @@ a {
 }
 
 /* ---------- Responsif ---------- */
+@media (max-width: 1180px) {
+  .ul-legend {
+    left: 16px;
+    top: 96px;
+    width: 204px;
+  }
+}
+
 @media (max-width: 760px) {
   .ul-main {
     flex-direction: column;
@@ -563,6 +692,18 @@ a {
 
   .ul-side {
     width: min(94vmin, 560px);
+  }
+
+  .ul-legend {
+    left: 12px;
+    top: 92px;
+    width: 188px;
+    max-height: 56vh;
+    padding: 10px 12px;
+  }
+
+  .ul-legend__item {
+    gap: 8px;
   }
 
   .ul-log {

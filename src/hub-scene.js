@@ -11,7 +11,6 @@ const ACCENTS = {
   galaxy: '#ffb15c',
   melayang: '#86d8ff',
   ludo: '#58cf8a',
-  ular: '#d8a84e',
   'ular-v2': '#9b59b6',
 };
 
@@ -835,7 +834,6 @@ const SCREEN_DRAWERS = {
   galaxy: drawGalaxy,
   melayang: drawMelayang,
   ludo: drawLudo,
-  ular: drawUlar,
   'ular-v2': drawUlarV2,
 };
 export { SCREEN_DRAWERS };

@@ -48,16 +48,6 @@ const games = [
     href: '/src/games/ludo/index.html',
   },
   {
-    id: 'ular',
-    title: 'Ular Tangga',
-    tag: 'Papan · 3D',
-    description:
-      'Ular tangga 3D di papan kayu: lempar dadu, panjat tangga, hindari ular, dan jadi pemain pertama yang mencapai kotak 100. Lawan 3 bot yang haus menang.',
-    controls: 'Spasi lempar dadu',
-    accent: '#d8a84e',
-    href: '/src/games/ular/index.html',
-  },
-  {
     id: 'ular-v2',
     title: 'Ular Tangga V2',
     tag: 'Papan · 3D',

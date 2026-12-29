@@ -12,7 +12,6 @@ export default defineConfig({
         galaxy: page('./src/games/galaxy/index.html'),
         melayang: page('./src/games/melayang/index.html'),
         ludo: page('./src/games/ludo/index.html'),
-        ular: page('./src/games/ular/index.html'),
         'ular-v2': page('./src/games/ular-v2/index.html'),
       },
     },
