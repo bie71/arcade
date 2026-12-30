@@ -47,6 +47,7 @@ const soundLabel = document.getElementById('sound-label');
 const btnAgain = document.getElementById('btn-again');
 const btnRestart = document.getElementById('btn-restart');
 const btnPanel = document.getElementById('btn-panel');
+const btnPanelToggle = document.getElementById('btn-panel-toggle');
 const appEl = document.getElementById('app');
 
 // Pips dadu: indeks 0-8 pada grid 3x3 untuk angka 1-6.
@@ -2242,8 +2243,22 @@ function setPanelHidden(hidden) {
   panelHidden = hidden;
   appEl.classList.toggle('ul-app--panel-hidden', hidden);
   btnPanel.setAttribute('aria-pressed', String(!hidden));
+  if (btnPanelToggle) {
+    btnPanelToggle.setAttribute('aria-pressed', String(!hidden));
+    btnPanelToggle.textContent = hidden ? 'Info' : 'Tutup';
+  }
 }
 btnPanel.addEventListener('click', () => setPanelHidden(!panelHidden));
+if (btnPanelToggle) {
+  btnPanelToggle.addEventListener('click', () => setPanelHidden(!panelHidden));
+}
+if (
+  window.matchMedia(
+    '(max-width: 760px) and (min-height: 521px), (pointer: coarse) and (orientation: portrait)',
+  ).matches
+) {
+  setPanelHidden(true);
+}
 
 diceBtn.addEventListener('click', () => {
   if (canRollNow()) doRoll();
