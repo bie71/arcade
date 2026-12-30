@@ -199,8 +199,7 @@ export function botChoose(state) {
         for (const op of opp.pawns) {
           if (op < 0 || op > 49) continue;
           if (ringIndexOf(opp.color, op) === cell) {
-            score += 100; // capture
-            if (!SAFE_CELLS.has(cell)) score += 10; // bonus korban tidak di sel aman
+            if (!SAFE_CELLS.has(cell)) score += 110; // capture hanya sah di luar sel aman
           } else if (!SAFE_CELLS.has(cell)) {
             const gap = (ringIndexOf(opp.color, op) - cell + 52) % 52;
             if (gap >= 1 && gap <= 6) score -= 25; // ada lawan di belakang, rawan

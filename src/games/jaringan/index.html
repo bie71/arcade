@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#070b1a" />
+    <meta
+      name="description"
+      content="Jaringan — puzzle 3D putar jalur: alirkan energi cyan dari sumber ke semua inti energi dengan langkah seminimal mungkin."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232e1b0f'/%3E%3Cpath d='M16 48V24a8 8 0 0 1 8-8h24' fill='none' stroke='%234be8ff' stroke-width='6' stroke-linecap='round'/%3E%3Ccircle cx='16' cy='48' r='6' fill='%234be8ff'/%3E%3Ccircle cx='48' cy='16' r='6' fill='%23f0be67'/%3E%3C/svg%3E"
+    />
+    <title>Jaringan — Arcade</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./jaringan.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="scene" aria-label="Papan puzzle 3D Jaringan"></canvas>
+
+    <div id="app" class="jr-ui">
+      <header class="jr-top">
+        <div class="jr-top__left">
+          <a class="jr-back" href="../../../index.html" aria-label="Kembali ke Hub">
+            <span aria-hidden="true">←</span><span>Hub</span>
+          </a>
+          <div class="jr-brand">
+            <span class="jr-brand__kicker" id="mode-kicker">Puzzle · 3D</span>
+            <strong class="jr-brand__title" id="level-title">Jaringan</strong>
+          </div>
+        </div>
+
+        <div class="jr-stats" aria-live="polite">
+          <div class="jr-stat">
+            <span>Level</span>
+            <strong id="stat-level">01/15</strong>
+          </div>
+          <div class="jr-stat">
+            <span>Langkah</span>
+            <strong id="stat-moves">0/17</strong>
+          </div>
+          <div class="jr-stat">
+            <span>Inti</span>
+            <strong id="stat-targets">0/1</strong>
+          </div>
+          <div class="jr-stat jr-stat--time">
+            <span>Waktu</span>
+            <strong id="stat-time">00:00</strong>
+          </div>
+        </div>
+
+        <div class="jr-top__actions">
+          <button id="btn-levels" class="jr-btn" type="button" title="Pilih Level (L)">Level</button>
+          <button id="btn-sound" class="jr-btn" type="button" aria-pressed="true" title="Suara (M)">
+            <span id="sound-label">Suara</span>
+          </button>
+          <button id="btn-daily" class="jr-btn jr-btn--amber" type="button" title="Tantangan Harian">Harian</button>
+        </div>
+      </header>
+
+      <div id="subtitle-pill" class="jr-subtitle" hidden></div>
+      <div id="toast" class="jr-toast" role="status" aria-live="polite"></div>
+
+      <footer class="jr-dock-wrap">
+        <div class="jr-dock" role="toolbar" aria-label="Kontrol puzzle">
+          <button id="btn-prev" class="jr-dock__btn" type="button" aria-label="Level sebelumnya">‹</button>
+          <button id="btn-undo" class="jr-dock__btn" type="button" title="Undo (Z)">
+            <span aria-hidden="true">↶</span><span>Undo</span>
+          </button>
+          <button id="btn-reset" class="jr-dock__btn" type="button" title="Reset (R)">
+            <span aria-hidden="true">↻</span><span>Reset</span>
+          </button>
+          <button id="btn-hint" class="jr-dock__btn jr-dock__btn--hint" type="button" title="Petunjuk (H)">
+            <span aria-hidden="true">◆</span><span>Petunjuk</span><em id="hint-count">2</em>
+          </button>
+          <button id="btn-next" class="jr-dock__btn" type="button" aria-label="Level berikutnya">›</button>
+        </div>
+        <p class="jr-keyhint">Klik putar 90° · <b>Klik kanan</b> putar balik · <b>Z</b> undo · <b>R</b> reset · <b>H</b> petunjuk · <em class="amber">baut emas</em> terkunci</p>
+      </footer>
+
+      <!-- Layar pembuka -->
+      <section id="intro" class="jr-overlay" aria-labelledby="intro-title">
+        <div class="jr-card">
+          <p class="jr-eyebrow">Puzzle · 3D · 15 Level</p>
+          <h1 class="jr-title" id="intro-title">Jaringan</h1>
+          <p class="jr-lead">
+            Putar setiap jalur pipa di papan 3D agar arus <b>cyan</b> mengalir dari sumber menuju
+            semua <b>inti energi</b>. Ubin dengan baut emas terkunci sebagai patokan.
+          </p>
+          <div class="jr-chips">
+            <span>15 Level 3×3–6×6</span>
+            <span>Tantangan Harian</span>
+            <span>Undo &amp; Petunjuk</span>
+          </div>
+          <div class="jr-cta">
+            <button id="btn-start" class="jr-btn-primary" type="button">Mulai Main →</button>
+            <div class="jr-cta__row">
+              <button id="btn-intro-daily" class="jr-btn-ghost" type="button">Tantangan Harian</button>
+              <button id="btn-intro-levels" class="jr-btn-ghost" type="button">Pilih Level</button>
+            </div>
+          </div>
+          <div id="intro-lb" class="jr-lb"></div>
+        </div>
+      </section>
+
+      <!-- Pilih Level -->
+      <section id="levels-overlay" class="jr-overlay" hidden aria-labelledby="levels-title">
+        <div class="jr-card jr-card--wide">
+          <div class="jr-modal-head">
+            <div>
+              <p class="jr-eyebrow">Kampanye</p>
+              <h2 class="jr-modal-title" id="levels-title">Pilih Level</h2>
+            </div>
+            <button id="btn-close-levels" class="jr-btn" type="button">Tutup</button>
+          </div>
+          <p class="jr-summary" id="campaign-summary">Total skor: 0 · 0/45 bintang</p>
+          <div id="levels-grid" class="jr-levels"></div>
+        </div>
+      </section>
+
+      <!-- Level selesai -->
+      <section id="win-overlay" class="jr-overlay" hidden aria-labelledby="win-title">
+        <div class="jr-card">
+          <p class="jr-eyebrow" id="win-kicker">Sektor tersambung</p>
+          <h2 class="jr-modal-title" id="win-title">Energi Aktif!</h2>
+          <div id="win-stars" class="jr-stars" aria-label="Bintang">★★★</div>
+          <div class="jr-win-stats">
+            <div><strong id="win-moves">0</strong><span>Langkah (par <b id="win-par">0</b>)</span></div>
+            <div><strong id="win-time">00:00</strong><span>Waktu</span></div>
+            <div><strong id="win-score">0</strong><span>Skor Level</span></div>
+          </div>
+          <p class="jr-summary" id="win-total">Total skor kampanye: 0</p>
+          <div id="win-lb" class="jr-lb"></div>
+          <div class="jr-cta">
+            <button id="btn-win-next" class="jr-btn-primary" type="button">Level Berikutnya →</button>
+            <div class="jr-cta__row">
+              <button id="btn-win-retry" class="jr-btn-ghost" type="button">Ulangi</button>
+              <a class="jr-btn-ghost" href="../../../index.html">Ke Hub</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

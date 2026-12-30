@@ -57,6 +57,26 @@ const games = [
     accent: '#9b59b6',
     href: '/src/games/ular-v2/index.html',
   },
+  {
+    id: 'jaringan',
+    title: 'Jaringan',
+    tag: 'Puzzle · 3D',
+    description:
+      'Putar jalur pipa di papan 3D agar arus cyan mengalir dari sumber ke semua inti energi. Tersedia 15 level & Tantangan Harian.',
+    controls: 'Klik ubin · Z undo · H petunjuk',
+    accent: '#35f2ff',
+    href: '/src/games/jaringan/index.html',
+  },
+  {
+    id: 'tumpuk',
+    title: 'Tumpuk',
+    tag: 'Refleks · 3D',
+    description:
+      'Jatuhkan balok kayu tepat di atas menara yang mengapung di luar angkasa. Bagian meleset terpotong — 3× perfect bikin balok melebar lagi!',
+    controls: 'Klik / Tap · Spasi',
+    accent: '#f0be67',
+    href: '/src/games/tumpuk/index.html',
+  },
 ];
 
 const placeholderCount = 0;

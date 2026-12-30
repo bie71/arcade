@@ -100,13 +100,15 @@ export function squareKind(square) {
 
 // Jalankan giliran untuk pemain `pi` dengan dadu `dice`.
 // powerUp: null atau salah satu POWERUPS — dipakai SEBELUM lempar dadu.
-// return { pos, events: ['move'|...], extra, gainedPowerUp }
+// return { pos, landedAt, blockedHazard, events: ['move'|...], extra, gainedPowerUp }
 export function takeTurn(state, pi, dice, powerUp = null) {
   const from = state.pos[pi];
   const events = [];
   let extra = false;
+  let blockedHazard = null;
 
-  // Shield: kebal efek kotak spesial (tangga/ular/portal/trampolin/jebakan).
+  // Shield: kebal efek NEGATIF kotak spesial (ular, jebakan, portal turun).
+  // Tangga, trampolin, dan portal naik tetap berfungsi!
   let shielded = false;
   if (powerUp === 'shield' && state.powerUps[pi]) {
     state.powerUps[pi] = null;
@@ -146,7 +148,7 @@ export function takeTurn(state, pi, dice, powerUp = null) {
       state.pos[pi] = farPos;
       state.pos[far] = from;
       events.push('swap');
-      return { pos: farPos, events, extra: false, gainedPowerUp: null };
+      return { pos: farPos, landedAt: farPos, blockedHazard: null, events, extra: false, gainedPowerUp: null };
     }
     // Tidak ada lawan di depan → swap hangus, jalan normal.
     events.push('swap-fizzled');
@@ -161,23 +163,33 @@ export function takeTurn(state, pi, dice, powerUp = null) {
   }
 
   events.push('move');
+  const landedAt = to;
   let pos = to;
 
-  // Kotak spesial (dilewati kalau shield aktif).
-  if (!shielded) {
-    if (LADDERS.has(pos)) {
-      pos = LADDERS.get(pos);
-      events.push('ladder');
-    } else if (SNAKES.has(pos)) {
+  // Kotak spesial: efek positif selalu jalan; efek negatif ditahan Shield.
+  if (LADDERS.has(pos)) {
+    pos = LADDERS.get(pos);
+    events.push('ladder');
+  } else if (TRAMPOLINES.has(pos)) {
+    pos = Math.min(100, pos + 3);
+    events.push('trampoline');
+  } else if (PORTALS.has(pos)) {
+    const dest = PORTALS.get(pos);
+    if (dest < pos && shielded) {
+      blockedHazard = 'portal';
+    } else {
+      pos = dest;
+      events.push('portal');
+    }
+  } else if (SNAKES.has(pos)) {
+    if (shielded) blockedHazard = 'snake';
+    else {
       pos = SNAKES.get(pos);
       events.push('snake');
-    } else if (PORTALS.has(pos)) {
-      pos = PORTALS.get(pos);
-      events.push('portal');
-    } else if (TRAMPOLINES.has(pos)) {
-      pos = Math.min(100, pos + 3);
-      events.push('trampoline');
-    } else if (TRAPS.has(pos)) {
+    }
+  } else if (TRAPS.has(pos)) {
+    if (shielded) blockedHazard = 'trap';
+    else {
       pos = Math.max(1, pos - 3);
       events.push('trap');
     }
@@ -195,12 +207,12 @@ export function takeTurn(state, pi, dice, powerUp = null) {
   if (pos === 100) {
     state.winner = pi;
     events.push('win');
-    return { pos, events, extra: false, gainedPowerUp };
+    return { pos, landedAt, blockedHazard, events, extra: false, gainedPowerUp };
   }
 
-  // Dadu 6 → main lagi (tapi tidak untuk pemenang).
-  extra = roll === 6;
-  return { pos, events, extra, gainedPowerUp };
+  // Dadu asli 6 → main lagi (tidak terganggu oleh power-up Double).
+  extra = dice === 6;
+  return { pos, landedAt, blockedHazard, events, extra, gainedPowerUp };
 }
 
 export function nextTurn(state, extra, count = 4) {
@@ -209,8 +221,8 @@ export function nextTurn(state, extra, count = 4) {
 }
 
 // ============================================================
-// Bot: dadu 6 = main lagi; pakai power-up secara sederhana:
-// - shield: pakai kalau punya (kebal sekali) — dipakai sebelum lempar.
+// Bot: pakai power-up secara cerdas:
+// - shield: aktifkan kalau ada bahaya (ular/jebakan/portal turun) dalam 1..6 kotak ke depan.
 // - double: pakai kalau jarak ke 100 pas bisa menang (pos + 2*dadu == 100).
 // - swap: pakai kalau lawan jauh di depan (>= kotak 70).
 // - reroll: pakai kalau dadu kecil (<= 2).
@@ -220,7 +232,16 @@ export function botPowerUp(state, pi, dice) {
   if (!pu) return null;
   const from = state.pos[pi];
   if (pu === 'double' && from + dice * 2 === 100) return pu;
-  if (pu === 'shield') return pu;
+  if (pu === 'shield') {
+    for (let step = 1; step <= 6; step++) {
+      const sq = from + step;
+      if (sq > 100) break;
+      if (SNAKES.has(sq) || TRAPS.has(sq) || (PORTALS.has(sq) && PORTALS.get(sq) < sq)) {
+        return pu;
+      }
+    }
+    return null;
+  }
   if (pu === 'swap' && Math.max(...state.pos.filter((_, i) => i !== pi)) >= 70) return pu;
   if (pu === 'reroll' && dice <= 2) return pu;
   return null;

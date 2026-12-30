@@ -3,7 +3,9 @@
 // Aturan main 100% dari game.js; file ini cuma rendering Three.js + UI.
 // ============================================================
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildStudioEnv, makeBrassMaterial, makeWoodPBR, makeDicePBR } from '../../shared/materials.js';
 import { getHighScore, saveHighScore } from '../../shared/storage.js';
 import { createLeaderboard } from '../../shared/leaderboard.js';
 import { createAudio } from '../../shared/audio.js';
@@ -563,47 +565,49 @@ function buildBoardMesh() {
     group.add(line);
   }
 
-  // Rangka kayu + pita neon amber di tepi papan.
+  // Rangka kayu walnut PBR ber-bevel + lis kuningan konduktor sejati.
+  const maxAniso = renderer ? renderer.capabilities.getMaxAnisotropy() : 4;
+  const walnut = makeWoodPBR(THREE, { pale: '#784c2c', dark: '#2c180b', size: 512, repeatX: 2, repeatY: 2, seed: 41, maxAniso });
+  diceTextures.push(walnut.map, walnut.bumpMap, walnut.roughnessMap);
   const slab = new THREE.Mesh(
-    new THREE.BoxGeometry(BOARD_SPAN + 0.42, 0.42, BOARD_SPAN + 0.42),
-    new THREE.MeshStandardMaterial({ color: '#2b1a12', roughness: 0.58, metalness: 0.22 }),
+    new RoundedBoxGeometry(BOARD_SPAN + 0.46, 0.44, BOARD_SPAN + 0.46, 4, 0.08),
+    new THREE.MeshPhysicalMaterial({
+      map: walnut.map,
+      bumpMap: walnut.bumpMap,
+      bumpScale: 0.025,
+      roughnessMap: walnut.roughnessMap,
+      roughness: 0.72,
+      metalness: 0.04,
+      clearcoat: 0.24,
+      clearcoatRoughness: 0.42,
+      ior: 1.45,
+    }),
   );
-  slab.position.y = -0.085 - 0.21;
+  slab.position.y = -0.085 - 0.22;
   slab.castShadow = true;
   slab.receiveShadow = true;
   group.add(slab);
 
-  const neonMat = new THREE.MeshBasicMaterial({
-    color: '#d8a84e',
-    transparent: true,
-    opacity: 0.75,
-    toneMapped: false,
-  });
-  const edge = BOARD_HALF + 0.21;
+  const edge = BOARD_HALF + 0.22;
+  const brassMat = makeBrassMaterial(THREE, scene?.environment || null, 0.24);
   const stripDefs = [
-    [0, -edge, BOARD_SPAN + 0.5, 0.045],
-    [0, edge, BOARD_SPAN + 0.5, 0.045],
-    [-edge, 0, 0.045, BOARD_SPAN + 0.5],
-    [edge, 0, 0.045, BOARD_SPAN + 0.5],
+    [0, -edge, BOARD_SPAN + 0.5, 0.042],
+    [0, edge, BOARD_SPAN + 0.5, 0.042],
+    [-edge, 0, 0.042, BOARD_SPAN + 0.5],
+    [edge, 0, 0.042, BOARD_SPAN + 0.5],
   ];
   for (const [x, z, sx, sz] of stripDefs) {
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.035, sz), neonMat);
-    strip.position.set(x, -0.075, z);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.032, sz), brassMat);
+    strip.position.set(x, -0.072, z);
     group.add(strip);
   }
 
-  // 4 sudut emas kecil.
-  const goldMat = new THREE.MeshStandardMaterial({
-    color: '#d8a84e',
-    roughness: 0.3,
-    metalness: 0.85,
-    emissive: '#3a1f08',
-    emissiveIntensity: 0.4,
-  });
+  // 4 sudut kuningan sejati (memantul kartu cahaya PMREM).
+  const goldMat = makeBrassMaterial(THREE, scene?.environment || null, 0.18);
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      const stud = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 10), goldMat);
-      stud.position.set(sx * (edge - 0.02), -0.06, sz * (edge - 0.02));
+      const stud = new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 12), goldMat);
+      stud.position.set(sx * (edge - 0.01), -0.055, sz * (edge - 0.01));
       group.add(stud);
     }
   }
@@ -955,8 +959,22 @@ function buildPawns() {
     ring.renderOrder = 2;
     mesh.add(ring);
 
+    const shieldMesh = new THREE.Mesh(
+      new THREE.TorusGeometry(0.28, 0.032, 10, 28).rotateX(Math.PI / 2),
+      new THREE.MeshBasicMaterial({
+        color: '#4be8ff',
+        transparent: true,
+        opacity: 0.85,
+        depthWrite: false,
+        toneMapped: false,
+      }),
+    );
+    shieldMesh.position.y = 0.34;
+    shieldMesh.visible = false;
+    mesh.add(shieldMesh);
+
     boardGroup.add(mesh);
-    pawns[pi] = { mesh, mat, ring, color: player.color, eyes };
+    pawns[pi] = { mesh, mat, ring, color: player.color, eyes, shieldMesh };
   });
 }
 
@@ -1046,6 +1064,7 @@ async function buildScene() {
   scene.add(tableMesh);
 
   // ---------- Papan ----------
+  scene.environment = buildStudioEnv(THREE, renderer);
   pawnGeo = buildPawnGeometry();
   ringGeo = new THREE.RingGeometry(0.205, 0.27, 36).rotateX(-Math.PI / 2);
   boardGroup = buildBoardMesh();
@@ -1062,25 +1081,24 @@ async function buildScene() {
   plinth.castShadow = true;
   scene.add(plinth);
 
-  // ---------- Dadu 3D ----------
+  // ---------- Dadu 3D PBR 512px (pip cekung + clearcoat gading) ----------
   diceGroup = new THREE.Group();
+  const diceMaxAniso = renderer.capabilities.getMaxAnisotropy();
   const diceMats = [1, 6, 2, 5, 3, 4].map((value) => {
-    const tex = makeDiceTexture(value);
-    diceTextures.push(tex);
-    return new THREE.MeshStandardMaterial({
-      map: tex,
-      roughness: 0.34,
-      metalness: 0.08,
+    const pbr = makeDicePBR(THREE, DICE_PIPS[value], { pipColor: '#462b1c', maxAniso: diceMaxAniso });
+    diceTextures.push(pbr.map, pbr.bumpMap, pbr.roughnessMap);
+    return new THREE.MeshPhysicalMaterial({
+      map: pbr.map,
+      bumpMap: pbr.bumpMap,
+      bumpScale: 0.032,
+      roughnessMap: pbr.roughnessMap,
+      roughness: 0.65,
+      metalness: 0.04,
+      clearcoat: 0.48,
+      clearcoatRoughness: 0.22,
     });
   });
-  const diceMesh = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.64, 0.64), [
-    diceMats[0],
-    diceMats[1],
-    diceMats[2],
-    diceMats[3],
-    diceMats[4],
-    diceMats[5],
-  ]);
+  const diceMesh = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.64, 0.64), diceMats);
   diceMesh.castShadow = true;
   diceGroup.add(diceMesh);
   diceRestPos.set(-3.25, TABLE_Y + 0.4, -3.75);
@@ -1198,17 +1216,33 @@ function handleResize() {
   camera.updateProjectionMatrix();
 }
 
+let camShake = 0;
+
+function triggerCamShake(amount = 0.22) {
+  camShake = Math.max(camShake, amount);
+}
+
 function updateCamera(dt) {
   if (!camera) return;
   const smooth = dt > 0 ? 1 - Math.exp(-dt * 9) : 1;
   ORBIT.yaw += (ORBIT.yawTarget - ORBIT.yaw) * smooth;
   ORBIT.radius += (ORBIT.radiusTarget - ORBIT.radius) * smooth;
 
+  let sx = 0;
+  let sy = 0;
+  if (camShake > 0.005) {
+    sx = (Math.random() - 0.5) * camShake;
+    sy = (Math.random() - 0.5) * camShake;
+    camShake *= Math.exp(-dt * 9);
+  } else {
+    camShake = 0;
+  }
+
   const ce = Math.cos(ORBIT.elevation);
   const se = Math.sin(ORBIT.elevation);
   camera.position.set(
-    ORBIT_TARGET.x + ORBIT.radius * ce * Math.sin(ORBIT.yaw),
-    ORBIT_TARGET.y + ORBIT.radius * se,
+    ORBIT_TARGET.x + ORBIT.radius * ce * Math.sin(ORBIT.yaw) + sx,
+    ORBIT_TARGET.y + ORBIT.radius * se + sy,
     ORBIT_TARGET.z - ORBIT.radius * ce * Math.cos(ORBIT.yaw),
   );
   camera.lookAt(ORBIT_TARGET);
@@ -1361,6 +1395,7 @@ async function hopPawn(entry, to, dur = 150, height = 0.3) {
   mesh.rotation.x = 0;
   mesh.position.copy(to);
   squashPawn(entry, 0.18, 110);
+  sfx.pawnHop();
   return true;
 }
 
@@ -1804,6 +1839,17 @@ function updateTurn() {
   turnName.textContent = player.name;
   turnDot.style.background = player.color;
   playerLight.color.set(player.color);
+  // Tampilkan aura Shield di pion yang sedang memegang / menyiapkan Shield.
+  pawns.forEach((p, i) => {
+    if (p?.shieldMesh) {
+      p.shieldMesh.visible = state.powerUps?.[i] === 'shield';
+    }
+  });
+  const curPos = state.pos[state.turn];
+  if (!player.isBot && curPos >= 94 && curPos < 100) {
+    const need = 100 - curPos;
+    setHint(`<b>${player.name}</b> butuh angka <b>${need}</b> untuk finis!`);
+  }
   startTurnClock();
 }
 
@@ -1975,59 +2021,74 @@ async function afterRoll(sendEvent = true, powerUp = null) {
   // Blokir kalau melewati 100 — di v2 mantul mundur, jadi tidak pernah diblokir.
   // (dipindah ke takeTurn: to > 100 → mantul)
 
-  const { pos, events, extra, gainedPowerUp } = takeTurn(state, pi, dice, powerUp);
+  const { pos, landedAt, blockedHazard, events, extra, gainedPowerUp } = takeTurn(state, pi, dice, powerUp);
 
   highlightActive(false);
   const entry = pawns[pi];
   const myId = runId;
 
-  // Animasi lompat sel per sel. Kalau ketemu tangga/ular, berhenti di kotak
-  // dadu dulu — animasi naik/turun lanjut di bawah.
-  const landPos = events.includes('ladder') || events.includes('snake')
-    ? from + dice
-    : pos;
+  // Animasi lompat sel per sel menuju kotak pendaratan sebenarnya (sudah akurat untuk Double & Bounce).
   let ok = true;
-  if (landPos !== from) {
-    ok = await animateSteps(entry, from, landPos);
+  if (landedAt !== from && !events.includes('swap')) {
+    ok = await animateSteps(entry, from, landedAt);
   } else {
-    ok = await hopPawn(entry, cellVec(landPos), 260, 0.45);
+    ok = await hopPawn(entry, cellVec(landedAt), 260, 0.45);
   }
   if (!ok || myId !== runId) return;
+
+  if (events.includes('bounce')) {
+    addLog(`${colorName(pi)} kelebihan langkah — mantul ke kotak ${landedAt}.`);
+  }
+
+  if (blockedHazard) {
+    const hazName = blockedHazard === 'snake' ? 'ular' : blockedHazard === 'trap' ? 'jebakan' : 'portal turun';
+    addLog(`🛡️ <b>Shield</b> ${colorName(pi)} menahan ${hazName}!`);
+    sfx.shieldBlock();
+    triggerPulse(entry.mesh.position.clone(), '#4be8ff');
+  }
 
   // Tangga: pion menyusuri tangga naik. Ular: pion merayap turun badan ular.
   if (events.includes('ladder')) {
     addLog(`${colorName(pi)} <b>naik tangga</b> ke kotak ${pos}!`);
-    sfx.boost();
+    sfx.ladder();
     triggerPulse(entry.mesh.position.clone(), '#ffd75e');
-    ok = await animateLadder(entry, from + dice, pos);
+    ok = await animateLadder(entry, landedAt, pos);
   } else if (events.includes('snake')) {
     addLog(`${colorName(pi)} <b>kena ular</b> turun ke kotak ${pos}.`);
-    sfx.crash();
+    sfx.snake();
+    triggerCamShake(Math.min(0.32, 0.14 + Math.abs(landedAt - pos) * 0.004));
     triggerPulse(entry.mesh.position.clone(), '#c8543e');
-    ok = await animateSnake(entry, from + dice, pos);
+    ok = await animateSnake(entry, landedAt, pos);
   } else if (events.includes('win')) {
     addLog(`${colorName(pi)} mencapai <b>100</b>!`);
+    sfx.home();
   }
   if (!ok || myId !== runId) return;
 
-  // Efek kotak spesial v2: portal, trampolin, jebakan, power-up.
+  // Efek kotak spesial v2: portal, trampolin, jebakan, power-up, swap.
   const vPos = entry.mesh.position.clone();
-  if (events.includes('portal')) {
+  if (events.includes('swap')) {
+    addLog(`${colorName(pi)} <b>menukar posisi</b> ke kotak ${pos}!`);
+    sfx.portal();
+    triggerPulse(vPos, '#4be8ff');
+  } else if (events.includes('portal')) {
     addLog(`${colorName(pi)} <b>masuk portal</b> ke kotak ${pos}!`);
-    sfx.pickup(true);
+    sfx.portal();
     triggerPulse(vPos, '#9b59b6');
-    ok = await animatePortal(entry, from + dice, pos);
+    ok = await animatePortal(entry, landedAt, pos);
   } else if (events.includes('trampoline')) {
     addLog(`${colorName(pi)} <b>trampolin</b> melompat ke kotak ${pos}!`);
-    sfx.boost();
+    sfx.trampoline();
     triggerPulse(vPos, '#2ecc71');
-    ok = await animateTrampoline(entry, from + dice, pos);
+    ok = await animateTrampoline(entry, landedAt, pos);
   } else if (events.includes('trap')) {
     addLog(`${colorName(pi)} <b>kena jebakan</b> mundur ke kotak ${pos}.`);
-    sfx.crash();
+    sfx.trap();
+    triggerCamShake(0.18);
     triggerPulse(vPos, '#e74c3c');
-    ok = await animateTrap(entry, from + dice, pos);
-  } else if (events.includes('powerup')) {
+    ok = await animateTrap(entry, landedAt, pos);
+  }
+  if (events.includes('powerup')) {
     addLog(`${colorName(pi)} menemukan <b>${POWERUP_LABEL[gainedPowerUp]}</b> di kotak ${pos}!`);
     sfx.pickup(true);
     triggerPulse(vPos, '#f39c12');
@@ -2036,11 +2097,10 @@ async function afterRoll(sendEvent = true, powerUp = null) {
   }
   if (!ok || myId !== runId) return;
 
-  if (!events.includes('ladder') && !events.includes('snake') && events.includes('move')) {
-    sfx.pickup();
-  }
-
   snapPawns();
+  pawns.forEach((p, i) => {
+    if (p?.shieldMesh) p.shieldMesh.visible = state.powerUps?.[i] === 'shield';
+  });
   renderPlayers();
   renderPowerUps();
 

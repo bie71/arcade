@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#070b1a" />
+    <meta
+      name="description"
+      content="Tumpuk — game refleks 3D menara kayu di luar angkasa: jatuhkan blok tepat di tengah, kejar combo perfect, dan pecahkan rekor tertinggi."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232e1b0f'/%3E%3Crect x='14' y='38' width='36' height='12' rx='3' fill='%23b57d47'/%3E%3Crect x='18' y='24' width='28' height='12' rx='3' fill='%23dfb47a'/%3E%3Crect x='22' y='11' width='20' height='11' rx='3' fill='%23f0be67'/%3E%3C/svg%3E"
+    />
+    <title>Tumpuk — Arcade</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./tumpuk.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js",
+          "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="scene" aria-label="Menara kayu 3D Tumpuk di luar angkasa"></canvas>
+
+    <div id="app" class="tp-ui">
+      <header class="tp-top">
+        <a class="tp-back" href="../../../index.html" aria-label="Kembali ke Hub">
+          <span aria-hidden="true">←</span><span>Hub</span>
+        </a>
+        <div class="tp-best">
+          <span>Rekor</span>
+          <strong id="hud-best">0</strong>
+        </div>
+        <button id="btn-sound" class="tp-btn" type="button" aria-pressed="true" title="Suara (M)">
+          <span id="sound-label">Suara</span>
+        </button>
+      </header>
+
+      <div class="tp-score-wrap" id="score-wrap" hidden>
+        <strong id="hud-score" class="tp-score">0</strong>
+        <span id="hud-combo" class="tp-combo" hidden>PERFECT ×1</span>
+      </div>
+
+      <div id="pop" class="tp-pop" aria-hidden="true"></div>
+
+      <footer class="tp-hint" id="hint-bar">
+        <b>Klik</b> / <b>Tap</b> / <b>Spasi</b> untuk menjatuhkan · <b>M</b> suara · <b>R</b> ulang
+      </footer>
+
+      <!-- Layar pembuka -->
+      <section id="intro" class="tp-overlay" aria-labelledby="intro-title">
+        <div class="tp-card">
+          <p class="tp-eyebrow">Refleks · 3D · Kayu &amp; Space</p>
+          <h1 class="tp-title" id="intro-title">Tumpuk</h1>
+          <p class="tp-lead">
+            Jatuhkan setiap balok kayu tepat di atas menara yang melayang di luar angkasa. Bagian
+            yang meleset akan <b>terpotong</b> — rangkai <b>3× perfect</b> untuk melebar kembali!
+          </p>
+          <div class="tp-chips">
+            <span>1 Tap / Spasi</span>
+            <span>Combo Perfect</span>
+            <span>Skor Global</span>
+          </div>
+          <button id="btn-start" class="tp-btn-primary" type="button">Mulai Tumpuk →</button>
+          <div id="intro-lb" class="tp-lb"></div>
+        </div>
+      </section>
+
+      <!-- Game Over -->
+      <section id="over" class="tp-overlay" hidden aria-labelledby="over-title">
+        <div class="tp-card">
+          <p class="tp-eyebrow" id="over-kicker">Menara selesai</p>
+          <h2 class="tp-over-title" id="over-title">Tumpukan Runtuh</h2>
+          <div class="tp-over-score">
+            <strong id="over-score">0</strong>
+            <span id="over-best">Rekor 0</span>
+          </div>
+          <div class="tp-over-stats">
+            <div><strong id="over-layers">0</strong><span>Lapisan</span></div>
+            <div><strong id="over-perfects">0</strong><span>Perfect</span></div>
+            <div><strong id="over-combo">×0</strong><span>Combo Terbaik</span></div>
+          </div>
+          <div id="over-lb" class="tp-lb"></div>
+          <div class="tp-cta">
+            <button id="btn-again" class="tp-btn-primary" type="button">Main Lagi ↻</button>
+            <a class="tp-btn-ghost" href="../../../index.html">Kembali ke Hub</a>
+          </div>
+          <p class="tp-note">Tekan <b>Spasi</b> atau <b>R</b> untuk langsung ulang</p>
+        </div>
+      </section>
+    </div>
+
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

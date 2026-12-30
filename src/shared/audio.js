@@ -149,5 +149,43 @@ export function createAudio() {
       tone({ freq: 300, to: 70, duration: 0.45, type: 'sawtooth', volume: 0.12 });
       tone({ freq: 150, to: 55, duration: 0.5, volume: 0.08, delay: 0.03 });
     },
+    // SFX papan (Ludo & Ular Tangga V2)
+    pawnHop() {
+      noise({ duration: 0.032, volume: 0.11, from: 1100, to: 340, q: 0.9 });
+      tone({ freq: 210, to: 95, duration: 0.048, type: 'triangle', volume: 0.11 });
+    },
+    capture() {
+      tone({ freq: 240, to: 620, duration: 0.09, type: 'triangle', volume: 0.12 });
+      tone({ freq: 620, to: 920, duration: 0.14, type: 'sine', volume: 0.1, delay: 0.06 });
+      noise({ duration: 0.08, volume: 0.12, from: 1600, to: 420, q: 0.8 });
+    },
+    home() {
+      const notes = [523, 659, 784, 1046];
+      notes.forEach((f, i) => tone({ freq: f, to: f, duration: 0.2, type: 'triangle', volume: 0.08, delay: i * 0.06 }));
+    },
+    ladder() {
+      const notes = [330, 440, 554, 659, 880];
+      notes.forEach((f, i) => tone({ freq: f, to: f * 1.06, duration: 0.11, type: 'triangle', volume: 0.075, delay: i * 0.06 }));
+    },
+    snake() {
+      tone({ freq: 640, to: 160, duration: 0.42, type: 'sawtooth', volume: 0.08 });
+      noise({ duration: 0.36, volume: 0.07, from: 2600, to: 600, q: 1.5 });
+    },
+    portal() {
+      tone({ freq: 300, to: 1180, duration: 0.22, type: 'sine', volume: 0.085 });
+      tone({ freq: 1180, to: 420, duration: 0.22, type: 'sine', volume: 0.065, delay: 0.18 });
+    },
+    trampoline() {
+      tone({ freq: 180, to: 720, duration: 0.18, type: 'triangle', volume: 0.11 });
+      tone({ freq: 360, to: 880, duration: 0.14, type: 'sine', volume: 0.06, delay: 0.07 });
+    },
+    trap() {
+      noise({ duration: 0.18, volume: 0.14, from: 720, to: 150, q: 0.7 });
+      tone({ freq: 180, to: 65, duration: 0.24, type: 'square', volume: 0.07 });
+    },
+    shieldBlock() {
+      tone({ freq: 880, to: 1320, duration: 0.14, type: 'sine', volume: 0.09 });
+      tone({ freq: 1320, to: 1760, duration: 0.16, type: 'triangle', volume: 0.07, delay: 0.05 });
+    },
   };
 }

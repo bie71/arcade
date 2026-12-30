@@ -12,6 +12,8 @@ const ACCENTS = {
   melayang: '#86d8ff',
   ludo: '#58cf8a',
   'ular-v2': '#9b59b6',
+  jaringan: '#35f2ff',
+  tumpuk: '#f0be67',
 };
 
 const damp = (current, target, lambda, dt) => current + (target - current) * (1 - Math.exp(-lambda * dt));
@@ -829,12 +831,163 @@ function drawUlarV2(ctx, w, h, t) {
   ctx.textBaseline = 'alphabetic';
 }
 
+function drawJaringan(ctx, w, h, t) {
+  const bg = ctx.createLinearGradient(0, 0, w, h);
+  bg.addColorStop(0, '#070c1e');
+  bg.addColorStop(0.55, '#0c132a');
+  bg.addColorStop(1, '#160f2c');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  // Bintang ruang angkasa
+  for (let i = 0; i < 36; i++) {
+    const sx = (i * 97.3) % w;
+    const sy = (i * 53.7) % h;
+    ctx.globalAlpha = 0.3 + 0.45 * Math.sin(t * 1.8 + i);
+    ctx.fillStyle = i % 5 === 0 ? '#ffe4b5' : '#dff2ff';
+    ctx.fillRect(sx, sy, 1.6, 1.6);
+  }
+  ctx.globalAlpha = 1;
+
+  const cols = 4;
+  const rows = 4;
+  const cell = Math.min(w, h) * 0.155;
+  const gap = cell * 0.13;
+  const step = cell + gap;
+  const startX = (w - (cols * step - gap)) / 2;
+  const startY = (h - (rows * step - gap)) / 2;
+
+  // Tray papan kayu walnut
+  ctx.fillStyle = '#4d2f1a';
+  rr(ctx, startX - gap * 1.1, startY - gap * 1.1, cols * step + gap * 1.2, rows * step + gap * 1.2, cell * 0.22);
+  ctx.fill();
+  ctx.strokeStyle = '#c48d43';
+  ctx.lineWidth = Math.max(1.5, cell * 0.05);
+  ctx.stroke();
+
+  const layout = [
+    [6, 10, 12, 0],
+    [5, 0, 5, 4],
+    [3, 10, 13, 5],
+    [0, 2, 9, 1],
+  ];
+  const lit = new Set(['0,0', '1,0', '2,0', '2,1', '2,2', '1,2', '0,2', '0,1']);
+  const pulse = 0.78 + 0.22 * Math.sin(t * 3.2);
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = startX + c * step;
+      const y = startY + r * step;
+      const m = layout[r][c];
+      const isLit = lit.has(`${r},${c}`);
+      const isLocked = r === 1 && c === 2;
+
+      ctx.fillStyle = !m ? '#341e11' : isLocked ? '#7d4f2c' : '#c79660';
+      rr(ctx, x, y, cell, cell, cell * 0.15);
+      ctx.fill();
+      ctx.strokeStyle = isLocked ? '#e6b45f' : 'rgba(46,26,12,0.5)';
+      ctx.lineWidth = Math.max(1, cell * 0.04);
+      ctx.stroke();
+
+      if (m) {
+        const cx = x + cell / 2;
+        const cy = y + cell / 2;
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(2, cell * 0.18);
+        ctx.strokeStyle = isLit ? `rgba(54,236,255,${pulse})` : 'rgba(74,61,54,0.92)';
+        if (isLit) {
+          ctx.shadowColor = '#36ecff';
+          ctx.shadowBlur = cell * 0.28;
+        }
+        ctx.beginPath();
+        if (m & 1) { ctx.moveTo(cx, cy); ctx.lineTo(cx, y + cell * 0.08); }
+        if (m & 2) { ctx.moveTo(cx, cy); ctx.lineTo(x + cell * 0.92, cy); }
+        if (m & 4) { ctx.moveTo(cx, cy); ctx.lineTo(cx, y + cell * 0.92); }
+        if (m & 8) { ctx.moveTo(cx, cy); ctx.lineTo(x + cell * 0.08, cy); }
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+
+  const sx = startX + cell / 2;
+  const sy = startY + cell / 2;
+  ctx.fillStyle = '#36ecff';
+  ctx.beginPath();
+  ctx.arc(sx, sy, cell * 0.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  const tx = startX + 3 * step + cell / 2;
+  const ty = startY + 3 * step + cell / 2;
+  ctx.fillStyle = '#ffc95e';
+  ctx.beginPath();
+  ctx.arc(tx, ty, cell * 0.19, 0, Math.PI * 2);
+  ctx.fill();
+  drawScanlines(ctx, w, h);
+}
+
+function drawTumpuk(ctx, w, h, t) {
+  const bg = ctx.createLinearGradient(0, 0, w, h);
+  bg.addColorStop(0, '#070c1e');
+  bg.addColorStop(0.55, '#0e152e');
+  bg.addColorStop(1, '#1a1030');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  // Bintang
+  for (let i = 0; i < 36; i++) {
+    const sx = (i * 97.3) % w;
+    const sy = (i * 53.7) % h;
+    ctx.globalAlpha = 0.28 + 0.45 * Math.sin(t * 1.9 + i);
+    ctx.fillStyle = i % 5 === 0 ? '#ffe4b5' : '#dff2ff';
+    ctx.fillRect(sx, sy, 1.6, 1.6);
+  }
+  ctx.globalAlpha = 1;
+
+  const layers = [
+    { width: 0.46, color: '#7c4829' },
+    { width: 0.42, color: '#9d6238' },
+    { width: 0.39, color: '#b57b48' },
+    { width: 0.34, color: '#c99762' },
+    { width: 0.32, color: '#d6ac76' },
+  ];
+  const blockH = h * 0.095;
+  const cx = w * 0.5;
+  const baseY = h * 0.84;
+
+  layers.forEach((l, i) => {
+    const bw = w * l.width;
+    const y = baseY - i * (blockH + 2);
+    ctx.fillStyle = l.color;
+    rr(ctx, cx - bw / 2, y - blockH, bw, blockH, 5);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,232,196,0.22)';
+    ctx.fillRect(cx - bw / 2 + 4, y - blockH + 2, bw - 8, 3);
+  });
+
+  // Balok meluncur di atas menara
+  const slideX = cx + Math.sin(t * 2.1) * (w * 0.22);
+  const topY = baseY - layers.length * (blockH + 2) - blockH;
+  const mw = w * 0.32;
+  ctx.fillStyle = '#f0be67';
+  rr(ctx, slideX - mw / 2, topY, mw, blockH, 5);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,244,214,0.7)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  drawScanlines(ctx, w, h);
+}
+
 const SCREEN_DRAWERS = {
   berlayar: drawBerlayar,
   galaxy: drawGalaxy,
   melayang: drawMelayang,
   ludo: drawLudo,
   'ular-v2': drawUlarV2,
+  jaringan: drawJaringan,
+  tumpuk: drawTumpuk,
 };
 export { SCREEN_DRAWERS };
 

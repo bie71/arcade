@@ -4,7 +4,9 @@
 // Three.js + alur UI (intro, dadu, giliran, skor).
 // ============================================================
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildStudioEnv, makeBrassMaterial, makeWoodPBR, makeDicePBR } from '../../shared/materials.js';
 import { getHighScore, saveHighScore } from '../../shared/storage.js';
 import { createLeaderboard } from '../../shared/leaderboard.js';
 import { createAudio } from '../../shared/audio.js';
@@ -172,6 +174,7 @@ let keyLight = null;
 let spotLight = null;
 let pulseRing = null;
 let pulseFx = null;
+let previewRing = null;
 
 // Kamera orbit terbatas: yaw ±30°, pitch tetap, zoom terbatas.
 const ORBIT_TARGET = new THREE.Vector3(0, -1.0, 0.3);
@@ -609,47 +612,49 @@ function buildBoardMesh() {
   homeMesh.name = 'ludo-home';
   group.add(homeMesh);
 
-  // 4) Rangka kayu gelap + pita neon cyan tipis di tepi papan.
+  // 4) Rangka kayu walnut PBR ber-bevel (albedo + bump + roughness + oil clearcoat) + lis kuningan.
+  const maxAniso = renderer ? renderer.capabilities.getMaxAnisotropy() : 4;
+  const walnut = makeWoodPBR(THREE, { pale: '#6d4426', dark: '#27150a', size: 512, repeatX: 2, repeatY: 2, seed: 23, maxAniso });
+  diceTextures.push(walnut.map, walnut.bumpMap, walnut.roughnessMap);
   const slab = new THREE.Mesh(
-    new THREE.BoxGeometry(BOARD_SPAN + 0.42, 0.42, BOARD_SPAN + 0.42),
-    new THREE.MeshStandardMaterial({ color: '#2b1a12', roughness: 0.58, metalness: 0.22 }),
+    new RoundedBoxGeometry(BOARD_SPAN + 0.46, 0.44, BOARD_SPAN + 0.46, 4, 0.08),
+    new THREE.MeshPhysicalMaterial({
+      map: walnut.map,
+      bumpMap: walnut.bumpMap,
+      bumpScale: 0.025,
+      roughnessMap: walnut.roughnessMap,
+      roughness: 0.72,
+      metalness: 0.04,
+      clearcoat: 0.24,
+      clearcoatRoughness: 0.42,
+      ior: 1.45,
+    }),
   );
-  slab.position.y = -0.085 - 0.21;
+  slab.position.y = -0.085 - 0.22;
   slab.castShadow = true;
   slab.receiveShadow = true;
   group.add(slab);
 
-  const neonMat = new THREE.MeshBasicMaterial({
-    color: '#35f2ff',
-    transparent: true,
-    opacity: 0.8,
-    toneMapped: false,
-  });
-  const edge = BOARD_HALF + 0.21;
+  const edge = BOARD_HALF + 0.22;
+  const brassMat = makeBrassMaterial(THREE, scene?.environment || null, 0.24);
   const stripDefs = [
-    [0, -edge, BOARD_SPAN + 0.5, 0.045],
-    [0, edge, BOARD_SPAN + 0.5, 0.045],
-    [-edge, 0, 0.045, BOARD_SPAN + 0.5],
-    [edge, 0, 0.045, BOARD_SPAN + 0.5],
+    [0, -edge, BOARD_SPAN + 0.5, 0.042],
+    [0, edge, BOARD_SPAN + 0.5, 0.042],
+    [-edge, 0, 0.042, BOARD_SPAN + 0.5],
+    [edge, 0, 0.042, BOARD_SPAN + 0.5],
   ];
   for (const [x, z, sx, sz] of stripDefs) {
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.035, sz), neonMat);
-    strip.position.set(x, -0.075, z);
+    const strip = new THREE.Mesh(new THREE.BoxGeometry(sx, 0.032, sz), brassMat);
+    strip.position.set(x, -0.072, z);
     group.add(strip);
   }
 
-  // 4 sudut emas kecil biar terasa premium.
-  const goldMat = new THREE.MeshStandardMaterial({
-    color: '#ffb15c',
-    roughness: 0.3,
-    metalness: 0.85,
-    emissive: '#3a1f08',
-    emissiveIntensity: 0.4,
-  });
+  // 4 sudut kuningan konduktor sejati (memantul kartu cahaya PMREM).
+  const goldMat = makeBrassMaterial(THREE, scene?.environment || null, 0.18);
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      const stud = new THREE.Mesh(new THREE.SphereGeometry(0.085, 14, 10), goldMat);
-      stud.position.set(sx * (edge - 0.02), -0.06, sz * (edge - 0.02));
+      const stud = new THREE.Mesh(new THREE.SphereGeometry(0.095, 16, 12), goldMat);
+      stud.position.set(sx * (edge - 0.01), -0.055, sz * (edge - 0.01));
       group.add(stud);
     }
   }
@@ -896,6 +901,7 @@ function buildScene() {
   scene.add(tableMesh);
 
   // ---------- Papan ----------
+  scene.environment = buildStudioEnv(THREE, renderer);
   pawnGeo = buildPawnGeometry();
   ringGeo = new THREE.RingGeometry(0.205, 0.27, 36).rotateX(-Math.PI / 2);
   boardGroup = buildBoardMesh();
@@ -911,26 +917,24 @@ function buildScene() {
   plinth.castShadow = true;
   scene.add(plinth);
 
-  // ---------- Dadu 3D ----------
+  // ---------- Dadu 3D PBR 512px (pip cekung + clearcoat gading) ----------
   diceGroup = new THREE.Group();
+  const diceMaxAniso = renderer.capabilities.getMaxAnisotropy();
   const diceMats = [1, 6, 2, 5, 3, 4].map((value) => {
-    const tex = makeDiceTexture(value);
-    diceTextures.push(tex);
-    return new THREE.MeshStandardMaterial({
-      map: tex,
-      roughness: 0.34,
-      metalness: 0.08,
+    const pbr = makeDicePBR(THREE, DICE_PIPS[value], { pipColor: '#1b2230', maxAniso: diceMaxAniso });
+    diceTextures.push(pbr.map, pbr.bumpMap, pbr.roughnessMap);
+    return new THREE.MeshPhysicalMaterial({
+      map: pbr.map,
+      bumpMap: pbr.bumpMap,
+      bumpScale: 0.032,
+      roughnessMap: pbr.roughnessMap,
+      roughness: 0.65,
+      metalness: 0.04,
+      clearcoat: 0.48,
+      clearcoatRoughness: 0.22,
     });
   });
-  const diceSideMat = new THREE.MeshStandardMaterial({ color: '#e9e1cf', roughness: 0.5 });
-  const diceMesh = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.64, 0.64), [
-    diceMats[0],
-    diceMats[1],
-    diceMats[2],
-    diceMats[3],
-    diceMats[4],
-    diceMats[5],
-  ]);
+  const diceMesh = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.64, 0.64), diceMats);
   // Guratan tepi dadu supaya tidak terlihat seperti kotak datar.
   diceMesh.castShadow = true;
   diceMesh.receiveShadow = false;
@@ -1037,6 +1041,22 @@ function buildScene() {
   pulseRing.visible = false;
   pulseRing.position.y = 0.03;
   boardGroup.add(pulseRing);
+
+  // ---------- Preview tujuan saat hover pion ----------
+  previewRing = new THREE.Mesh(
+    new THREE.RingGeometry(0.24, 0.38, 32).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({
+      color: '#ffffff',
+      transparent: true,
+      opacity: 0.78,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  );
+  previewRing.visible = false;
+  previewRing.position.y = 0.035;
+  boardGroup.add(previewRing);
 
   updateCamera(0);
   handleResize();
@@ -1210,6 +1230,23 @@ function updateHover(ev) {
   if (key !== hoverKey) {
     hoverKey = key;
     canvas.classList.toggle('ld-hover-pawn', !!key);
+    if (previewRing) {
+      if (hit && key && state && state.dice) {
+        const pl = state.players[hit.pi];
+        const from = pl.pawns[hit.k];
+        const toPath = from === -1 ? 0 : from + state.dice;
+        const cell = cellOf(pl.color, toPath);
+        if (cell) {
+          previewRing.position.set(cellX(cell[1]), 0.035, cellZ(cell[0]));
+          previewRing.material.color.set(PAWN_HEX[pl.color]);
+          previewRing.visible = true;
+        } else {
+          previewRing.visible = false;
+        }
+      } else {
+        previewRing.visible = false;
+      }
+    }
   }
 }
 
@@ -1330,6 +1367,7 @@ async function hopPawn(entry, to, dur = 150, height = 0.3) {
   mesh.rotation.x = 0;
   mesh.position.copy(to);
   squashPawn(entry, 0.18, 110);
+  sfx.pawnHop();
   return true;
 }
 
@@ -1699,6 +1737,15 @@ function afterRoll(sendEvent = true) {
     botTimer = setTimeout(() => {
       if (myId === runId) onPawnClick(state.turn, pick);
     }, 650);
+  } else if (moves.length === 1 && (!online || state.turn === online.mySeat)) {
+    // Auto-move kalau cuma ada 1 pion legal — bikin tempo permainan lebih gesit.
+    setHint(`Otomatis menjalankan pion <b>${player.name}</b>…`);
+    highlightMovable(moves);
+    const onlyPawn = moves[0];
+    const myId = runId;
+    botTimer = setTimeout(() => {
+      if (myId === runId && phase === 'pick') onPawnClick(state.turn, onlyPawn);
+    }, 380);
   } else {
     setHint(`Pilih pion <b>${player.name}</b> yang mau dijalankan.`);
     highlightMovable(moves);
@@ -1713,6 +1760,7 @@ async function onPawnClick(pi, k) {
   const player = currentPlayer();
   highlightMovable(null);
   hoverKey = null;
+  if (previewRing) previewRing.visible = false;
   canvas.classList.remove('ld-hover-pawn');
   phase = 'anim';
 
@@ -1729,19 +1777,18 @@ async function onPawnClick(pi, k) {
       jobs.push(animateOut(pawns[ev.player][ev.pawn], state.players[ev.player].color));
     } else if (ev.type === 'move') {
       addLog(`${colorName(ev.player)} maju <b>${state.dice}</b> langkah.`);
-      sfx.pickup();
       jobs.push(
         animateMove(pawns[ev.player][ev.pawn], state.players[ev.player].color, ev.from, ev.to),
       );
     } else if (ev.type === 'capture') {
       addLog(`${colorName(ev.by)} <b>menangkap</b> pion ${colorName(ev.player)}!`);
-      sfx.crash();
+      sfx.capture();
       const captured = pawns[ev.player][ev.pawn];
       triggerPulse(captured.mesh.position.clone(), PAWN_HEX[state.players[ev.player].color]);
       jobs.push(animateCapture(captured, state.players[ev.player].color, ev.pawn));
     } else if (ev.type === 'home') {
       addLog(`${colorName(ev.player)} membawa pion <b> Pulang</b>!`);
-      sfx.boost();
+      sfx.home();
     }
   }
 

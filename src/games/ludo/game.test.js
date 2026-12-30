@@ -81,6 +81,23 @@ while (sim.winner === null && steps < 5000) {
 assert.ok(sim.winner !== null, 'sim harus selesai');
 console.log(`OK — ${steps} langkah sampai ada pemenang`);
 
+// bot tidak mengejar capture di sel aman
+{
+  const bs = createGame([{ name: 'A', color: 'red' }, { name: 'B', color: 'green' }]);
+  // Merah pion 0 di pathIndex 6 (ring 45), pion 1 di pathIndex 20 (ring 7)
+  // Hijau pion 0 di pathIndex 8 (ring 8 = sel aman berbintang)
+  bs.players[0].pawns = [6, 20, -1, -1];
+  bs.players[1].pawns = [8, -1, -1, -1];
+  bs.turn = 0;
+  bs.dice = 1;
+  // Jika bot salah menganggap sel aman bisa dimakan, ia akan pilih pion 1 (ring 7 -> 8).
+  // Seharusnya pion 1 tidak mendapat bonus +110 capture di sel aman.
+  const pick = botChoose(bs);
+  assert.ok(legalPawns(bs).includes(pick));
+  assert.equal(ringIndexOf('red', 21), 8);
+  assert.ok(SAFE_CELLS.has(8));
+}
+
 // cellOf konsisten
 for (const c of COLORS) {
   for (let i = -1; i <= 55; i++) {

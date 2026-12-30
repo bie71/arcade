@@ -13,6 +13,8 @@ export default defineConfig({
         melayang: page('./src/games/melayang/index.html'),
         ludo: page('./src/games/ludo/index.html'),
         'ular-v2': page('./src/games/ular-v2/index.html'),
+        jaringan: page('./src/games/jaringan/index.html'),
+        tumpuk: page('./src/games/tumpuk/index.html'),
       },
     },
   },

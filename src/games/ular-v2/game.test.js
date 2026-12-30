@@ -121,16 +121,44 @@ assert.ok(st.powerUps[0]);
 st = { pos: [24, 0, 0, 0], turn: 0, winner: null, powerUps: ['shield', null, null, null] };
 r = takeTurn(st, 0, 3, 'shield');
 assert.equal(st.pos[0], 27); // mendarat di kotak ular tapi tidak turun
+assert.equal(r.blockedHazard, 'snake');
 assert.ok(r.events.includes('shield'));
 assert.ok(!r.events.includes('snake'));
 assert.equal(st.powerUps[0], null); // shield kepakai
 
-// double: dadu x2
+// shield: TIDAK menahan tangga (efek positif tetap jalan)
+st = { pos: [1, 0, 0, 0], turn: 0, winner: null, powerUps: ['shield', null, null, null] };
+r = takeTurn(st, 0, 3, 'shield');
+assert.equal(st.pos[0], 25);
+assert.equal(r.blockedHazard, null);
+assert.ok(r.events.includes('ladder'));
+
+// shield: TIDAK menahan trampolin (efek positif tetap jalan)
+st = { pos: [19, 0, 0, 0], turn: 0, winner: null, powerUps: ['shield', null, null, null] };
+r = takeTurn(st, 0, 3, 'shield');
+assert.equal(st.pos[0], 25);
+assert.ok(r.events.includes('trampoline'));
+
+// shield: menahan portal turun (52 -> 32)
+st = { pos: [49, 0, 0, 0], turn: 0, winner: null, powerUps: ['shield', null, null, null] };
+r = takeTurn(st, 0, 3, 'shield');
+assert.equal(st.pos[0], 52);
+assert.equal(r.blockedHazard, 'portal');
+assert.ok(!r.events.includes('portal'));
+
+// double: dadu x2; extra roll ikut dadu ASLI bukan roll hasil double
 st = { pos: [10, 0, 0, 0], turn: 0, winner: null, powerUps: ['double', null, null, null] };
 r = takeTurn(st, 0, 3, 'double');
 assert.equal(st.pos[0], 16); // 10 + 6
+assert.equal(r.extra, false); // dadu asli 3, bukan 6
 assert.ok(r.events.includes('double'));
 assert.equal(st.powerUps[0], null);
+
+st = { pos: [10, 0, 0, 0], turn: 0, winner: null, powerUps: ['double', null, null, null] };
+r = takeTurn(st, 0, 6, 'double');
+assert.equal(st.pos[0], 22 + 3); // 10 + 12 = 22 (trampolin -> 25)
+assert.equal(r.landedAt, 22);
+assert.equal(r.extra, true); // dadu asli 6 tetap dapat extra roll
 
 // reroll: ambil max (dice=1 → reroll jadi >= 1; deterministik dengan mock)
 st = { pos: [10, 0, 0, 0], turn: 0, winner: null, powerUps: ['reroll', null, null, null] };
@@ -175,7 +203,10 @@ st.powerUps[0] = 'double';
 st.pos = [95, 0, 0, 0];
 assert.equal(botPowerUp(st, 0, 2), null); // 95 + 4 = 99 bukan menang
 st.powerUps[0] = 'shield';
-assert.equal(botPowerUp(st, 0, 2), 'shield'); // shield selalu dipakai
+st.pos = [0, 0, 0, 0];
+assert.equal(botPowerUp(st, 0, 2), null); // area aman, shield disimpan
+st.pos = [24, 0, 0, 0];
+assert.equal(botPowerUp(st, 0, 2), 'shield'); // ular di kotak 27 (jarak 3), shield dipakai
 st.powerUps[0] = 'swap';
 st.pos = [10, 80, 30, 0];
 assert.equal(botPowerUp(st, 0, 2), 'swap'); // lawan di depan jauh
