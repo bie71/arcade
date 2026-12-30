@@ -1129,6 +1129,114 @@ body {
   .bl-hints {
     display: none;
   }
+
+  .bl-btn__key {
+    display: none;
+  }
+
+  .bl-touch {
+    display: flex;
+  }
+
+  .bl-back,
+  .bl-btn {
+    min-height: 44px;
+  }
+}
+
+@media (max-height: 500px) and (pointer: coarse) {
+  .bl-top {
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+  }
+
+  .bl-brand__text {
+    display: none;
+  }
+
+  .bl-wind {
+    top: 60px;
+    right: max(10px, env(safe-area-inset-right));
+  }
+
+  .bl-wind__dial {
+    width: 68px;
+    height: 68px;
+  }
+
+  .bl-wind__legend {
+    display: none;
+  }
+
+  .bl-hud {
+    top: auto;
+    left: max(10px, env(safe-area-inset-left));
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    width: min(210px, 38vw);
+    padding: 8px 10px;
+    border-radius: 14px;
+  }
+
+  .bl-speed {
+    padding-bottom: 5px;
+    margin-bottom: 5px;
+  }
+
+  .bl-speed__value b {
+    font-size: 26px;
+  }
+
+  .bl-speed__row,
+  .bl-bars,
+  .bl-sub {
+    display: none;
+  }
+
+  .bl-grid {
+    gap: 4px 8px;
+    margin-bottom: 0;
+  }
+
+  .bl-cell__value b {
+    font-size: 13px;
+  }
+
+  .bl-touch {
+    bottom: max(8px, env(safe-area-inset-bottom));
+    padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+  }
+
+  .bl-touch button {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+  }
+
+  .bl-intro {
+    padding: 58px 20px 20px;
+    justify-content: flex-start;
+    overflow-y: auto;
+  }
+
+  .bl-intro__keys,
+  .bl-intro__disclaimer {
+    display: none;
+  }
+
+  .bl-intro__title {
+    font-size: 32px;
+    margin-bottom: 8px;
+  }
+
+  .bl-intro__lead {
+    margin-bottom: 12px;
+    font-size: 13px;
+  }
+
+  .bl-intro__stats {
+    padding: 8px 0;
+    margin-bottom: 12px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

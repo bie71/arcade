@@ -1380,7 +1380,139 @@ a {
 }
 
 @media (pointer: coarse) {
-  .ml-btn__key {
+  .ml-btn__key,
+  .ml-hints {
+    display: none;
+  }
+
+  .ml-touch {
+    display: flex;
+  }
+
+  .ml-back,
+  .ml-btn {
+    min-height: 44px;
+  }
+}
+
+@media (max-height: 500px) and (pointer: coarse) {
+  .ml-top {
+    padding: calc(8px + env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+  }
+
+  .ml-brand__kicker {
+    display: none;
+  }
+
+  .ml-brand {
+    padding: 4px 10px 4px 4px;
+    gap: 8px;
+  }
+
+  .ml-brand__title {
+    font-size: 15px;
+  }
+
+  .ml-score {
+    top: calc(8px + env(safe-area-inset-top));
+    padding: 4px 4px;
+  }
+
+  .ml-score__cell {
+    min-width: 64px;
+    padding: 0 10px;
+  }
+
+  .ml-score__cell--main strong {
+    font-size: 18px;
+  }
+
+  .ml-score__cell strong {
+    font-size: 15px;
+  }
+
+  .ml-target {
+    top: calc(60px + env(safe-area-inset-top));
+    padding: 4px 10px;
+    font-size: 10px;
+  }
+
+  .ml-thermal-badge {
+    top: calc(90px + env(safe-area-inset-top));
+    padding: 4px 10px;
+    font-size: 9.5px;
+  }
+
+  .ml-dash {
+    left: 50%;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    padding: 6px 4px;
+    border-radius: 12px;
+  }
+
+  .ml-dial {
+    min-width: 0;
+    padding: 0 10px;
+    gap: 1px;
+  }
+
+  .ml-dial__label {
+    font-size: 8px;
+  }
+
+  .ml-dial__value strong {
+    font-size: 15px;
+  }
+
+  .ml-dial__value em,
+  .ml-vario,
+  .ml-rings {
+    display: none;
+  }
+
+  .ml-touch {
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    padding: 0 max(12px, env(safe-area-inset-left)) 0 max(12px, env(safe-area-inset-right));
+  }
+
+  .ml-touch button {
+    width: 50px;
+    height: 50px;
+    font-size: 17px;
+  }
+
+  .ml-toast {
+    bottom: calc(74px + env(safe-area-inset-bottom));
+  }
+
+  .ml-intro {
+    justify-content: flex-start;
+    padding: calc(56px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+  }
+
+  .ml-intro__inner {
+    padding: 18px 20px;
+  }
+
+  .ml-intro__title {
+    font-size: 32px;
+    margin-bottom: 8px;
+  }
+
+  .ml-intro__lead {
+    font-size: 13px;
+    margin-bottom: 10px;
+  }
+
+  .ml-intro__stats {
+    padding: 8px 0;
+    margin-bottom: 10px;
+  }
+
+  .ml-intro__keys,
+  .ml-intro__disclaimer {
     display: none;
   }
 }

@@ -383,9 +383,14 @@ function chasePose(outPos, outLook) {
   );
 }
 
+function getBaseFov() {
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  return aspect < 0.85 ? BASE_FOV + clamp((0.85 - aspect) * 26, 0, 14) : BASE_FOV;
+}
+
 function snapCamera() {
   chasePose(camPos, camLook);
-  camFov = BASE_FOV;
+  camFov = getBaseFov();
   camera.fov = camFov;
   camera.updateProjectionMatrix();
   camera.position.copy(camPos);
@@ -412,7 +417,7 @@ function updateCamera(simDt, animDt) {
       camPos.lerp(desiredPos, kp);
       camLook.lerp(desiredLook, kl);
       const speedK = clamp((f.speed - 20) / 28, 0, 1);
-      const targetFov = BASE_FOV + speedK * 11 + (f.inside > 0.1 ? 2 : 0);
+      const targetFov = getBaseFov() + speedK * 11 + (f.inside > 0.1 ? 2 : 0);
       camFov += (targetFov - camFov) * (1 - Math.exp(-3.5 * stepDt));
     }
   }
@@ -559,6 +564,10 @@ function bindEvents() {
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', clearKeys);
   window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', () => {
+    onResize();
+    window.setTimeout(onResize, 120);
+  });
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {

@@ -245,6 +245,11 @@ function hasWebGL() {
 }
 
 if (canvas && shell && hasWebGL()) {
+  window.addEventListener('orientationchange', () => {
+    window.dispatchEvent(new Event('resize'));
+    window.setTimeout(() => window.dispatchEvent(new Event('resize')), 120);
+  });
+
   import('./hub-scene.js')
     .then(({ initHubScene }) => {
       hubScene = initHubScene({

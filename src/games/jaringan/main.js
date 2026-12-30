@@ -725,9 +725,10 @@ function fitCamera() {
   const vFov = THREE.MathUtils.degToRad(camera.fov);
   const hFov = 2 * Math.atan(Math.tan(vFov / 2) * camera.aspect);
 
-  // Sisakan ruang vertikal untuk HUD atas & dock bawah.
-  const distV = (spanZ * 0.92) / (2 * Math.tan(vFov / 2)) * 1.38;
-  const distH = (spanX * 0.92) / (2 * Math.tan(hFov / 2)) * 1.24;
+  // Sisakan ruang vertikal untuk HUD atas & dock bawah (lebih lega di portrait/landscape HP).
+  const vFactor = camera.aspect < 0.85 ? 1.54 : h < 500 ? 1.52 : 1.38;
+  const distV = (spanZ * 0.92) / (2 * Math.tan(vFov / 2)) * vFactor;
+  const distH = (spanX * 0.92) / (2 * Math.tan(hFov / 2)) * (camera.aspect < 0.85 ? 1.18 : 1.24);
   const dist = Math.max(distV, distH, 6.2);
 
   baseCamPos.set(0, dist * 0.84, dist * 0.56);
@@ -967,6 +968,10 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 window.addEventListener('resize', fitCamera);
+window.addEventListener('orientationchange', () => {
+  fitCamera();
+  window.setTimeout(fitCamera, 120);
+});
 
 document.getElementById('btn-start').addEventListener('click', () => {
   sharedAudio.unlock();

@@ -72,7 +72,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 13px;
   border-radius: 12px;
   border: 1px solid var(--line);
@@ -248,8 +248,8 @@ body {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 42px;
-  min-width: 42px;
+  min-height: 44px;
+  min-width: 44px;
   padding: 0 13px;
   border-radius: 11px;
   border: 1px solid transparent;
@@ -305,6 +305,10 @@ body {
 
 .jr-keyhint b {
   color: var(--muted);
+}
+
+.jr-keyhint__touch {
+  display: none;
 }
 
 .jr-keyhint em.amber {
@@ -590,11 +594,27 @@ body {
     gap: 8px;
   }
 
+  .jr-top__actions {
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .jr-back,
+  .jr-btn {
+    padding: 0 10px;
+    font-size: 10.5px;
+  }
+
   .jr-stats {
     order: 3;
     width: 100%;
     justify-content: space-between;
     padding: 6px 12px;
+  }
+
+  .jr-stat {
+    min-width: 0;
   }
 
   .jr-subtitle {
@@ -603,6 +623,10 @@ body {
 
   .jr-levels {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .jr-lvl {
+    min-height: 58px;
   }
 
   .jr-dock__btn {
@@ -614,6 +638,60 @@ body {
   }
 
   .jr-keyhint {
-    font-size: 9px;
+    font-size: 9.5px;
+  }
+
+  .jr-card {
+    padding: 22px 18px;
+    max-height: 92dvh;
+  }
+}
+
+@media (hover: none), (pointer: coarse) {
+  .jr-keyhint__desk {
+    display: none;
+  }
+
+  .jr-keyhint__touch {
+    display: inline;
+  }
+}
+
+@media (max-height: 500px) {
+  .jr-ui {
+    padding: max(6px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  }
+
+  .jr-top {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+
+  .jr-stats {
+    order: 0;
+    width: auto;
+    gap: 10px;
+    padding: 4px 10px;
+  }
+
+  .jr-brand__kicker,
+  .jr-subtitle,
+  .jr-keyhint {
+    display: none;
+  }
+
+  .jr-dock {
+    padding: 4px;
+  }
+
+  .jr-dock__btn {
+    min-height: 44px;
+    padding: 0 10px;
+  }
+
+  .jr-card {
+    padding: 18px 20px;
+    max-height: 94dvh;
   }
 }

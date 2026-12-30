@@ -466,12 +466,17 @@ function fitCamera() {
   const w = Math.max(1, window.innerWidth);
   const h = Math.max(1, window.innerHeight);
   renderer.setSize(w, h, false);
-  camera.aspect = w / h;
-  camera.fov = w / h < 0.8 ? 44 : 36;
+  const aspect = w / h;
+  camera.aspect = aspect;
+  camera.fov = aspect < 0.6 ? 48 : aspect < 0.8 ? 44 : 36;
   camera.updateProjectionMatrix();
 }
 
 window.addEventListener('resize', fitCamera);
+window.addEventListener('orientationchange', () => {
+  fitCamera();
+  window.setTimeout(fitCamera, 120);
+});
 window.addEventListener('pointermove', (e) => {
   parallax.tx = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
   parallax.ty = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;

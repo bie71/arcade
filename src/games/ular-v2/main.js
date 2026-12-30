@@ -177,6 +177,8 @@ let dragStartY = 0;
 let dragStartYaw = 0;
 let dragMoved = 0;
 let dragPointerId = -1;
+const activePointers = new Map();
+let lastPinchDist = 0;
 
 // Animasi tween sederhana.
 const tweens = [];
@@ -1205,14 +1207,25 @@ async function buildScene() {
 }
 
 // ---------- Event resize & cleanup ----------
+function onOrientationChange() {
+  handleResize();
+  window.setTimeout(handleResize, 120);
+}
+
 function handleResize() {
   if (!renderer || !camera || disposed) return;
   const w = Math.max(1, boardEl.clientWidth);
   const h = Math.max(1, boardEl.clientHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setSize(w, h, false);
-  camera.aspect = w / h;
-  camera.fov = w / h < 0.95 ? 42 : 38;
+  const aspect = w / h;
+  camera.aspect = aspect;
+  // Hitung FOV agar seluruh papan muat di layar portrait maupun landscape kecil.
+  const fitSpan = BOARD_SPAN + 2.0;
+  const neededFov = THREE.MathUtils.radToDeg(
+    2 * Math.atan(fitSpan / (2 * ORBIT.radius * Math.max(0.35, aspect))),
+  );
+  camera.fov = aspect < 1 ? THREE.MathUtils.clamp(neededFov, 40, 72) : 38;
   camera.updateProjectionMatrix();
 }
 
@@ -1251,14 +1264,26 @@ function updateCamera(dt) {
 // ============================================================
 // Kontrol kamera (orbit terbatas + zoom)
 // ============================================================
+function getPinchDist() {
+  const pts = [...activePointers.values()];
+  return pts.length >= 2 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0;
+}
+
 function onPointerDown(ev) {
   if (ev.pointerType === 'mouse' && ev.button !== 0) return;
-  dragging = true;
-  dragPointerId = ev.pointerId;
-  dragStartX = ev.clientX;
-  dragStartY = ev.clientY;
-  dragStartYaw = ORBIT.yawTarget;
-  dragMoved = 0;
+  activePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  if (activePointers.size === 2) {
+    dragging = false;
+    dragPointerId = -1;
+    lastPinchDist = getPinchDist();
+  } else if (activePointers.size === 1) {
+    dragging = true;
+    dragPointerId = ev.pointerId;
+    dragStartX = ev.clientX;
+    dragStartY = ev.clientY;
+    dragStartYaw = ORBIT.yawTarget;
+    dragMoved = 0;
+  }
   try {
     canvas.setPointerCapture(ev.pointerId);
   } catch {
@@ -1267,6 +1292,21 @@ function onPointerDown(ev) {
 }
 
 function onPointerMove(ev) {
+  if (activePointers.has(ev.pointerId)) {
+    activePointers.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+  }
+  if (activePointers.size >= 2) {
+    const dist = getPinchDist();
+    if (lastPinchDist > 0 && dist > 0) {
+      ORBIT.radiusTarget = THREE.MathUtils.clamp(
+        ORBIT.radiusTarget * (lastPinchDist / dist),
+        ORBIT.minRadius,
+        ORBIT.maxRadius,
+      );
+    }
+    lastPinchDist = dist;
+    return;
+  }
   if (dragging && ev.pointerId === dragPointerId) {
     const dx = ev.clientX - dragStartX;
     const dy = ev.clientY - dragStartY;
@@ -1280,13 +1320,23 @@ function onPointerMove(ev) {
 }
 
 function onPointerUp(ev) {
-  if (!dragging || ev.pointerId !== dragPointerId) return;
-  dragging = false;
-  dragPointerId = -1;
-  try {
-    canvas.releasePointerCapture(ev.pointerId);
-  } catch {
-    /* pointer capture opsional */
+  activePointers.delete(ev.pointerId);
+  if (activePointers.size < 2) lastPinchDist = 0;
+  if (dragging && ev.pointerId === dragPointerId) {
+    dragging = false;
+    dragPointerId = -1;
+    try {
+      canvas.releasePointerCapture(ev.pointerId);
+    } catch {
+      /* pointer capture opsional */
+    }
+  } else if (activePointers.size === 1) {
+    const [[id, pt]] = activePointers.entries();
+    dragging = true;
+    dragPointerId = id;
+    dragStartX = pt.x;
+    dragStartY = pt.y;
+    dragStartYaw = ORBIT.yawTarget;
   }
 }
 
@@ -2228,6 +2278,7 @@ function dispose3D() {
   disposed = true;
   cancelAnimationFrame(rafId);
   window.removeEventListener('resize', handleResize);
+  window.removeEventListener('orientationchange', onOrientationChange);
   window.removeEventListener('pagehide', dispose3D);
   window.removeEventListener('beforeunload', dispose3D);
   if (resizeObserver) {
@@ -2289,6 +2340,7 @@ async function init() {
     resizeObserver = new ResizeObserver(() => handleResize());
     resizeObserver.observe(boardEl);
     window.addEventListener('resize', handleResize);
+    window.addEventListener('orientationchange', onOrientationChange);
     window.addEventListener('pagehide', dispose3D);
     window.addEventListener('beforeunload', dispose3D);
     lastFrame = performance.now();

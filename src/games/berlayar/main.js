@@ -546,8 +546,9 @@ function updateCamera(dt) {
   }
   camera.lookAt(camTarget);
 
-  // FOV naik sedikit saat melaju
-  const targetFov = 52 + clamp(Math.max(0, sim.forwardSpeed) * 0.55, 0, 5);
+  // FOV naik sedikit saat melaju; perlebar di portrait agar kapal tetap utuh.
+  const portraitBoost = viewW / Math.max(1, viewH) < 0.85 ? clamp((0.85 - viewW / viewH) * 28, 0, 14) : 0;
+  const targetFov = 52 + portraitBoost + clamp(Math.max(0, sim.forwardSpeed) * 0.55, 0, 5);
   if (Math.abs(camera.fov - targetFov) > 0.02) {
     camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-dt * 1.8));
     camera.updateProjectionMatrix();
@@ -735,6 +736,10 @@ function init() {
   window.addEventListener('keyup', onKeyUp);
   window.addEventListener('blur', clearKeys);
   window.addEventListener('resize', onResize);
+  window.addEventListener('orientationchange', () => {
+    onResize();
+    window.setTimeout(onResize, 120);
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) clearKeys();
     lastNow = performance.now();
@@ -765,13 +770,25 @@ function init() {
     btn.addEventListener('contextmenu', (e) => e.preventDefault());
   });
 
-  // Seret & gulir pada kanvas (mode orbit)
+  // Seret & gulir / cubit (pinch) pada kanvas (mode orbit)
+  const orbitPointers = new Map();
+  let lastPinchDist = 0;
+  const getPinchDist = () => {
+    const pts = [...orbitPointers.values()];
+    return pts.length >= 2 ? Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y) : 0;
+  };
   canvas.addEventListener('pointerdown', (e) => {
     if (!started) return;
-    dragging = true;
-    dragX = e.clientX;
-    dragY = e.clientY;
-    orbitIdle = 0;
+    orbitPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (orbitPointers.size === 2) {
+      dragging = false;
+      lastPinchDist = getPinchDist();
+    } else if (orbitPointers.size === 1) {
+      dragging = true;
+      dragX = e.clientX;
+      dragY = e.clientY;
+      orbitIdle = 0;
+    }
     try {
       canvas.setPointerCapture(e.pointerId);
     } catch {
@@ -779,6 +796,18 @@ function init() {
     }
   });
   canvas.addEventListener('pointermove', (e) => {
+    if (orbitPointers.has(e.pointerId)) {
+      orbitPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    }
+    if (orbitPointers.size >= 2 && camMode === 'orbit') {
+      const dist = getPinchDist();
+      if (lastPinchDist > 0 && dist > 0) {
+        orbitDist = clamp(orbitDist * (lastPinchDist / dist), 18, 150);
+        orbitIdle = 0;
+      }
+      lastPinchDist = dist;
+      return;
+    }
     if (!dragging) return;
     const dx = e.clientX - dragX;
     const dy = e.clientY - dragY;
@@ -790,8 +819,15 @@ function init() {
       orbitIdle = 0;
     }
   });
-  const endDrag = () => {
-    dragging = false;
+  const endDrag = (e) => {
+    orbitPointers.delete(e.pointerId);
+    if (orbitPointers.size < 2) lastPinchDist = 0;
+    dragging = orbitPointers.size === 1;
+    if (dragging) {
+      const [only] = orbitPointers.values();
+      dragX = only.x;
+      dragY = only.y;
+    }
   };
   canvas.addEventListener('pointerup', endDrag);
   canvas.addEventListener('pointercancel', endDrag);

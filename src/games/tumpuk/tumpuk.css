@@ -65,7 +65,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 14px;
   border-radius: 12px;
   border: 1px solid var(--line);
@@ -406,4 +406,54 @@ body {
 
 .tp-lb .lb__title {
   color: var(--amber);
+}
+
+@media (max-width: 760px) {
+  .tp-card {
+    padding: 22px 18px;
+    max-height: 92dvh;
+  }
+
+  .tp-hint {
+    font-size: 10px;
+  }
+}
+
+@media (max-height: 500px) {
+  .tp-ui {
+    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  }
+
+  .tp-score-wrap {
+    top: 10px;
+    gap: 2px;
+  }
+
+  .tp-score {
+    font-size: 40px;
+  }
+
+  .tp-pop {
+    top: 68px;
+    font-size: 11px;
+  }
+
+  .tp-hint {
+    font-size: 9.5px;
+  }
+
+  .tp-card {
+    padding: 18px 20px;
+    max-height: 94dvh;
+  }
+
+  .tp-title {
+    font-size: 36px;
+    margin-bottom: 8px;
+  }
+
+  .tp-over-score strong {
+    font-size: 40px;
+  }
 }

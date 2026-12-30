@@ -750,6 +750,10 @@ function onResize() {
   composer.setSize(w, h);
 }
 window.addEventListener('resize', onResize);
+window.addEventListener('orientationchange', () => {
+  onResize();
+  window.setTimeout(onResize, 120);
+});
 
 // ---------- Loop ----------
 function frame(now) {

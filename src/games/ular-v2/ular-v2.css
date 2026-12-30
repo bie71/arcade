@@ -75,7 +75,7 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 18px;
+  padding: max(12px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 12px max(18px, env(safe-area-inset-left));
   border-bottom: 1px solid var(--ul-line);
   background: var(--ul-panel);
   backdrop-filter: blur(10px);
@@ -517,7 +517,8 @@ a {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  overflow-y: auto;
   background: rgba(20, 12, 6, 0.78);
   backdrop-filter: blur(7px);
   z-index: 20;
@@ -683,6 +684,20 @@ a {
 }
 
 /* ---------- Responsif ---------- */
+@media (pointer: coarse) {
+  .ul-back,
+  .ul-btn,
+  .ul-powerup__btn,
+  .ul-seat__toggle,
+  .ul-btn-ghost {
+    min-height: 44px;
+  }
+
+  .ul-back {
+    padding-inline: 6px;
+  }
+}
+
 @media (max-width: 1180px) {
   .ul-legend {
     left: 16px;
@@ -692,30 +707,271 @@ a {
 }
 
 @media (max-width: 760px) {
-  .ul-main {
-    flex-direction: column;
-    gap: 14px;
-    padding: 12px;
+  .ul-top {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left));
   }
 
-  .ul-side {
-    width: min(94vmin, 560px);
+  .ul-back,
+  .ul-btn {
+    min-height: 44px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+
+  .ul-turn {
+    font-size: 14px;
+  }
+
+  .ul-top__actions {
+    gap: 6px;
   }
 
   .ul-legend {
-    left: 12px;
-    top: 92px;
-    width: 188px;
-    max-height: 56vh;
-    padding: 10px 12px;
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    top: 68px;
+    width: auto;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 6px 8px;
+    border-radius: 12px;
+  }
+
+  .ul-legend__title,
+  .ul-legend__copy small {
+    display: none;
+  }
+
+  .ul-legend__list {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 10px;
+    width: max-content;
   }
 
   .ul-legend__item {
+    gap: 6px;
+    white-space: nowrap;
+  }
+
+  .ul-legend__swatch {
+    width: 24px;
+    height: 24px;
+    font-size: 11px;
+  }
+
+  .ul-legend__copy b {
+    font-size: 12px;
+  }
+
+  .ul-side {
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    top: auto;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: auto;
+    max-height: 36dvh;
+    overflow-y: auto;
     gap: 8px;
   }
 
+  .ul-app.ul-app--panel-hidden .ul-side {
+    display: flex;
+    left: auto;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .ul-app.ul-app--panel-hidden .ul-side > :not(.ul-dice-box):not(.ul-powerup) {
+    display: none;
+  }
+
+  .ul-dice-box {
+    flex-direction: row;
+    padding: 10px 12px;
+    gap: 12px;
+  }
+
+  .ul-dice {
+    flex: none;
+    width: 58px;
+    height: 58px;
+    border-radius: 14px;
+  }
+
+  .ul-dice__face {
+    font-size: 28px;
+  }
+
+  .ul-dice__hint {
+    text-align: left;
+    font-size: 13px;
+  }
+
+  .ul-powerup {
+    margin-top: 0;
+  }
+
+  .ul-powerup__btn {
+    min-height: 44px;
+    padding: 8px 16px;
+  }
+
+  .ul-players {
+    padding: 8px 10px;
+  }
+
+  .ul-log-box {
+    min-height: 0;
+    padding: 8px 10px;
+  }
+
   .ul-log {
-    max-height: 110px;
+    max-height: 96px;
+  }
+
+  .ul-intro__panel {
+    padding: 22px 18px;
+    margin: auto 0;
+  }
+
+  .ul-intro__title {
+    font-size: 32px;
+  }
+}
+
+@media (max-height: 520px) {
+  .ul-top {
+    padding: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left));
+    gap: 8px;
+  }
+
+  .ul-back,
+  .ul-btn {
+    min-height: 44px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+
+  .ul-legend {
+    left: max(8px, env(safe-area-inset-left));
+    right: auto;
+    top: 62px;
+    width: 142px;
+    max-height: calc(100dvh - 70px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 8px 10px;
+  }
+
+  .ul-legend__title {
+    font-size: 11px;
+    margin-bottom: 6px;
+  }
+
+  .ul-legend__list {
+    flex-direction: column;
+    width: auto;
+    gap: 6px;
+  }
+
+  .ul-legend__copy small {
+    display: none;
+  }
+
+  .ul-legend__swatch {
+    width: 24px;
+    height: 24px;
+    font-size: 11px;
+  }
+
+  .ul-side {
+    left: auto;
+    right: max(8px, env(safe-area-inset-right));
+    top: 62px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: 198px;
+    max-height: none;
+    overflow-y: auto;
+    gap: 8px;
+  }
+
+  .ul-app.ul-app--panel-hidden .ul-side {
+    display: flex;
+    top: auto;
+    width: auto;
+    overflow: visible;
+  }
+
+  .ul-app.ul-app--panel-hidden .ul-side > :not(.ul-dice-box):not(.ul-powerup) {
+    display: none;
+  }
+
+  .ul-dice-box {
+    flex-direction: column;
+    padding: 10px;
+    gap: 6px;
+  }
+
+  .ul-dice {
+    width: 56px;
+    height: 56px;
+  }
+
+  .ul-dice__face {
+    font-size: 26px;
+  }
+
+  .ul-dice__hint {
+    text-align: center;
+    font-size: 12px;
+  }
+
+  .ul-powerup {
+    margin-top: 0;
+    padding: 8px;
+  }
+
+  .ul-players {
+    padding: 8px 10px;
+  }
+
+  .ul-player {
+    padding: 4px 6px;
+    font-size: 12.5px;
+  }
+
+  .ul-log-box {
+    min-height: 0;
+    padding: 8px 10px;
+  }
+
+  .ul-log {
+    max-height: 80px;
+    font-size: 12px;
+  }
+
+  .ul-intro {
+    align-items: flex-start;
+  }
+
+  .ul-intro__panel {
+    padding: 18px 20px;
+    margin: auto 0;
+  }
+
+  .ul-intro__title {
+    font-size: 28px;
+    margin-bottom: 8px;
+  }
+
+  .ul-intro__lead,
+  .ul-intro__note {
+    font-size: 13px;
+    margin-bottom: 10px;
   }
 }
 

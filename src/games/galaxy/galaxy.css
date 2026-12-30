@@ -1498,8 +1498,8 @@ body {
   }
 
   .gx-back {
-    height: 34px;
-    padding: 0 11px;
+    min-height: 44px;
+    padding: 0 12px;
   }
 
   .gx-back__long {
@@ -1517,8 +1517,8 @@ body {
   }
 
   .gx-btn {
-    height: 34px;
-    padding: 0 11px;
+    min-height: 44px;
+    padding: 0 12px;
     font-size: 9px;
     letter-spacing: 0.1em;
   }
@@ -1678,6 +1678,75 @@ body {
 
   .gx-intro__stats {
     margin-bottom: 22px;
+  }
+
+  .gx-intro__disclaimer {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .gx-back,
+  .gx-btn {
+    min-height: 44px;
+  }
+
+  .gx-icon-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .gx-item {
+    min-height: 44px;
+  }
+
+  .gx-hints {
+    display: none;
+  }
+}
+
+@media (max-height: 500px) and (pointer: coarse) {
+  .gx-top {
+    padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 8px max(12px, env(safe-area-inset-left));
+    gap: 8px;
+  }
+
+  .gx-brand__text {
+    display: none;
+  }
+
+  .gx-progress {
+    width: 150px;
+  }
+
+  .gx-info {
+    top: 58px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 66px);
+  }
+
+  .gx-tour-pill {
+    top: 62px;
+  }
+
+  .gx-intro {
+    padding: 58px 22px 20px;
+    justify-content: flex-start;
+    overflow-y: auto;
+  }
+
+  .gx-intro__title {
+    font-size: 36px;
+    margin-bottom: 10px;
+  }
+
+  .gx-intro__lead {
+    font-size: 13px;
+    margin-bottom: 12px;
+  }
+
+  .gx-intro__stats {
+    margin-bottom: 14px;
   }
 
   .gx-intro__disclaimer {

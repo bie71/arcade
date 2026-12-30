@@ -72,7 +72,7 @@ a {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 12px 18px;
+  padding: max(12px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-right)) 12px max(18px, env(safe-area-inset-left));
   border-bottom: 1px solid var(--ld-line);
   background: var(--ld-panel);
   backdrop-filter: blur(10px);
@@ -255,6 +255,7 @@ a {
   flex-direction: column;
   gap: 14px;
   width: 280px;
+  overflow-y: auto;
 }
 
 /* Bisa disembunyikan penuh kalau mau papan bersih. */
@@ -426,7 +427,8 @@ a {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 20px;
+  padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  overflow-y: auto;
   background: rgba(5, 8, 14, 0.78);
   backdrop-filter: blur(7px);
   z-index: 20;
@@ -592,23 +594,207 @@ a {
 }
 
 /* ---------- Responsif ---------- */
+@media (pointer: coarse) {
+  .ld-back,
+  .ld-btn,
+  .ld-seat__toggle,
+  .ld-btn-ghost {
+    min-height: 44px;
+  }
+
+  .ld-back {
+    padding-inline: 6px;
+  }
+}
+
 @media (max-width: 760px) {
-  .ld-main {
-    flex-direction: column;
-    gap: 14px;
-    padding: 12px;
+  .ld-top {
+    flex-wrap: wrap;
+    gap: 6px 8px;
+    padding: max(8px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left));
+  }
+
+  .ld-back,
+  .ld-btn {
+    min-height: 44px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+
+  .ld-turn {
+    font-size: 14px;
+  }
+
+  .ld-top__actions {
+    gap: 6px;
   }
 
   .ld-board {
-    width: min(94vmin, 900px);
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
   }
 
   .ld-side {
-    width: min(94vmin, 560px);
+    left: max(8px, env(safe-area-inset-left));
+    right: max(8px, env(safe-area-inset-right));
+    top: auto;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: auto;
+    max-height: 36dvh;
+    overflow-y: auto;
+    gap: 8px;
+  }
+
+  .ld-app.ld-app--panel-hidden .ld-side {
+    display: flex;
+    left: auto;
+    max-height: none;
+    overflow: visible;
+  }
+
+  .ld-app.ld-app--panel-hidden .ld-side > :not(.ld-dice-box) {
+    display: none;
+  }
+
+  .ld-dice-box {
+    flex-direction: row;
+    padding: 10px 12px;
+    gap: 12px;
+  }
+
+  .ld-dice {
+    flex: none;
+    width: 58px;
+    height: 58px;
+    border-radius: 14px;
+  }
+
+  .ld-dice__face {
+    font-size: 28px;
+  }
+
+  .ld-dice__hint {
+    text-align: left;
+    font-size: 13px;
+  }
+
+  .ld-players {
+    padding: 8px 10px;
+  }
+
+  .ld-log-box {
+    min-height: 0;
+    padding: 8px 10px;
   }
 
   .ld-log {
-    max-height: 110px;
+    max-height: 96px;
+  }
+
+  .ld-intro__panel {
+    padding: 22px 18px;
+    margin: auto 0;
+  }
+
+  .ld-intro__title {
+    font-size: 32px;
+  }
+}
+
+@media (max-height: 520px) {
+  .ld-top {
+    padding: max(6px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 6px max(12px, env(safe-area-inset-left));
+    gap: 8px;
+  }
+
+  .ld-back,
+  .ld-btn {
+    min-height: 44px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
+
+  .ld-side {
+    left: auto;
+    right: max(8px, env(safe-area-inset-right));
+    top: 62px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    width: 206px;
+    max-height: none;
+    overflow-y: auto;
+    gap: 8px;
+  }
+
+  .ld-app.ld-app--panel-hidden .ld-side {
+    display: flex;
+    top: auto;
+    width: auto;
+    overflow: visible;
+  }
+
+  .ld-app.ld-app--panel-hidden .ld-side > :not(.ld-dice-box) {
+    display: none;
+  }
+
+  .ld-dice-box {
+    flex-direction: column;
+    padding: 10px;
+    gap: 6px;
+  }
+
+  .ld-dice {
+    width: 56px;
+    height: 56px;
+  }
+
+  .ld-dice__face {
+    font-size: 26px;
+  }
+
+  .ld-dice__hint {
+    text-align: center;
+    font-size: 12px;
+  }
+
+  .ld-players {
+    padding: 8px 10px;
+  }
+
+  .ld-player {
+    padding: 4px 6px;
+    font-size: 12.5px;
+  }
+
+  .ld-log-box {
+    min-height: 0;
+    padding: 8px 10px;
+  }
+
+  .ld-log {
+    max-height: 80px;
+    font-size: 12px;
+  }
+
+  .ld-intro {
+    align-items: flex-start;
+  }
+
+  .ld-intro__panel {
+    padding: 18px 20px;
+    margin: auto 0;
+  }
+
+  .ld-intro__title {
+    font-size: 28px;
+    margin-bottom: 8px;
+  }
+
+  .ld-intro__lead,
+  .ld-intro__note {
+    font-size: 13px;
+    margin-bottom: 10px;
   }
 }
 

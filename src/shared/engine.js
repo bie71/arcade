@@ -56,7 +56,12 @@ export function createEngine(canvas) {
     renderer.render(scene, camera);
   }
 
+  const onOrientation = () => {
+    resize();
+    window.setTimeout(resize, 120);
+  };
   window.addEventListener('resize', resize);
+  window.addEventListener('orientationchange', onOrientation);
   resize();
 
   return {
